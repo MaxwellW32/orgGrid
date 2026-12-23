@@ -56,6 +56,11 @@ screenshot in `.test-shots/`. Personas: Lorna Reid (admin), Hannah Clarke (HR), 
 "Customer portal rebuild", no team yet), Grace Bennett (manager already on two projects), John Brown (staff,
 Python/Flask, free), Kemar Lewis (staff, booked).
 
+**Demo sign-in** (`demoLoginEnabled`, `actions/demo-login.ts`, `components/demo-sign-in.tsx`): the login page lists
+the test accounts in a dropdown with "Sign in as", one click, no secret typed. On for a dev server with TEST_MODE_SECRET set and for staging with `DEMO_LOGIN=on` in its .env.local; never in
+the production release (its release folder is checked, whatever .env.local says). Only `@orggrid.test` accounts can be
+signed in this way; one browser profile holds one sign-in, so two people at once need two profiles.
+
 ## Branches and deploys
 
 `main` is production (https://orggrid.squaremaxtech.com), `staging` is staging
