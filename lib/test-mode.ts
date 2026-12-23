@@ -40,3 +40,24 @@ export function isTestPersona(value: string): value is TestPersona {
 export function testModeEnabled(): boolean {
   return process.env.NODE_ENV !== "production" && (process.env.TEST_MODE_SECRET ?? "").length >= 16;
 }
+
+/** The production release runs from /var/www/orggrid-releases/production (deploy.sh sets these, not .env.local). */
+function isProductionRelease(env: Record<string, string | undefined>): boolean {
+  return [env.ORGGRID_RELEASE_DIR, env.ORGGRID_RELEASE_ROOT].some((dir) => /[\\/]production([\\/]|$)/.test(dir ?? ""));
+}
+
+/**
+ * DEMO SIGN-IN: the login page lists the test accounts, one click each, so anyone on the team can try a flow as any
+ * role. No secret is typed: whoever can open the page can use it. On when:
+ *   - a dev server with TEST_MODE_SECRET set (the same switch as test mode), or
+ *   - a built server (staging) with DEMO_LOGIN=on in its .env.local,
+ * and never in the production release, whatever its .env.local says. Only the @orggrid.test personas can be signed in.
+ */
+export function demoLoginEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  if (isProductionRelease(env)) return false;
+  if (env.NODE_ENV !== "production") return (env.TEST_MODE_SECRET ?? "").length >= 16;
+  return env.DEMO_LOGIN === "on";
+}
+
+/** The test accounts as the demo sign-in lists them. */
+export const DEMO_ACCOUNTS = Object.entries(TEST_PERSONAS).map(([key, p]) => ({ key: key as TestPersona, email: p.email, name: p.name, role: p.role }));

@@ -1,14 +1,10 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { db } from "@/db";
-import { sessions, users } from "@/db/schema";
 import { safePath } from "@/lib/safe-path";
-import { isTestEmail, isTestPersona, TEST_PERSONA_NAMES, TEST_PERSONAS, testModeEnabled } from "@/lib/test-mode";
+import { isTestPersona, TEST_PERSONA_NAMES, testModeEnabled } from "@/lib/test-mode";
+import { createTestSession } from "@/lib/test-session";
 
 const SESSION_HOURS = 12;
-/** Better Auth's session cookie on http (development; production is https and never has test mode on). */
-const SESSION_COOKIE = "better-auth.session_token";
 
 const notFound = () => new NextResponse("Not found", { status: 404 });
 
@@ -18,15 +14,16 @@ function secretMatches(given: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** The cookie Better Auth expects: the token, a dot, and a base64 HMAC-SHA256 of the token under the auth secret. */
-function signedSessionCookie(token: string): string {
-  const signature = createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(token).digest("base64");
-  return `${token}.${signature}`;
-}
+const REFUSED = {
+  not_seeded: { error: "Test accounts are not seeded. Run: npm run db:seed", status: 404 },
+  not_test_account: { error: "Not a test account", status: 409 },
+  inactive: { error: "That test account is switched off", status: 409 },
+} as const;
 
 /**
- * Development-only sign-in for the seeded personas (rules in lib/test-mode.ts):
+ * Development-only sign-in for the seeded personas, for scripts (rules in lib/test-mode.ts):
  *   GET /api/test-login?as=<persona>&secret=<TEST_MODE_SECRET>[&to=/path]
+ * People use the demo sign-in on the login page instead (actions/demo-login.ts).
  */
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams;
@@ -35,16 +32,10 @@ export async function GET(request: NextRequest) {
   const as = query.get("as") ?? "";
   if (!isTestPersona(as)) return NextResponse.json({ error: `as must be one of: ${TEST_PERSONA_NAMES.join(", ")}` }, { status: 400 });
 
-  const [user] = await db.select({ id: users.id, email: users.email }).from(users).where(eq(users.email, TEST_PERSONAS[as].email));
-  if (!user) return NextResponse.json({ error: "Test accounts are not seeded. Run: npm run db:seed" }, { status: 404 });
-  if (!isTestEmail(user.email)) return NextResponse.json({ error: "Not a test account" }, { status: 409 });
-
-  const now = new Date();
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(now.getTime() + SESSION_HOURS * 60 * 60 * 1000);
-  await db.insert(sessions).values({ token, userId: user.id, expiresAt, ipAddress: "", userAgent: "test-login", createdAt: now, updatedAt: now });
+  const session = await createTestSession(as, { hours: SESSION_HOURS, userAgent: "test-login" });
+  if (!session.ok) return NextResponse.json({ error: REFUSED[session.reason].error }, { status: REFUSED[session.reason].status });
 
   const response = NextResponse.redirect(new URL(safePath(query.get("to"), "/home"), request.url));
-  response.cookies.set(SESSION_COOKIE, signedSessionCookie(token), { httpOnly: true, sameSite: "lax", path: "/", expires: expiresAt });
+  response.cookies.set(session.name, session.value, session.options);
   return response;
 }

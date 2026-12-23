@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bookedUntil, capacityCheck, freeFrom, overlaps, type Booking } from "@/lib/capacity";
 import { addDays, dayOf, weekStart } from "@/lib/dates";
 import { closedTiming, daysLate, isOverdue, statusChange, trackRecord, weekState } from "@/lib/delivery";
+import { demoLoginEnabled } from "@/lib/test-mode";
 import { canPlanProject, canRequestStaff, canSearchSkills, canViewProject, canWithdrawRequest, canWorkOnTask, navFor, type Viewer } from "@/lib/permissions";
 
 const booking = (projectId: string, start: string, end: string | null): Booking => ({ projectId, projectName: projectId, start, end });
@@ -135,5 +136,23 @@ describe("permissions", () => {
     expect(hrefs).not.toContain("/plan");
     expect(hrefs).not.toContain("/requests");
     expect(navFor(viewer("admin")).map((i) => i.href)).toContain("/admin");
+  });
+});
+
+describe("demo sign-in switch", () => {
+  const secret = "x".repeat(16);
+  it("is on for a dev server with the test secret, off without it", () => {
+    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: secret })).toBe(true);
+    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: "short" })).toBe(false);
+  });
+  it("needs DEMO_LOGIN=on on a built server", () => {
+    expect(demoLoginEnabled({ NODE_ENV: "production", TEST_MODE_SECRET: secret })).toBe(false);
+    expect(demoLoginEnabled({ NODE_ENV: "production", DEMO_LOGIN: "on", ORGGRID_RELEASE_DIR: "/var/www/orggrid-releases/staging/releases/x" })).toBe(true);
+  });
+  it("is never on in the production release, whatever .env.local says", () => {
+    const env = { NODE_ENV: "production", DEMO_LOGIN: "on", TEST_MODE_SECRET: secret };
+    expect(demoLoginEnabled({ ...env, ORGGRID_RELEASE_DIR: "/var/www/orggrid-releases/production/releases/x" })).toBe(false);
+    expect(demoLoginEnabled({ ...env, ORGGRID_RELEASE_ROOT: "/var/www/orggrid-releases/production" })).toBe(false);
+    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: secret, ORGGRID_RELEASE_ROOT: "/var/www/orggrid-releases/production" })).toBe(false);
   });
 });
