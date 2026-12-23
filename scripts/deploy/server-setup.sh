@@ -101,12 +101,12 @@ ADMIN_EMAILS=$admin_email
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
 
-# Email for sign-in links: remove the # and fill in (any SMTP account; Gmail works with an app password).
-# SMTP_HOST=smtp.gmail.com
+# Email for sign-in links: remove the # and fill in (the same account as Trackwise works).
+# EMAIL="info@squaremaxtech.com"
+# EMAIL_PASS=""
+# SMTP_HOST=smtp.hostinger.com
 # SMTP_PORT=465
-# SMTP_USER=
-# SMTP_PASS=
-# EMAIL_FROM=orgGrid <you@example.com>
+# EMAIL_FROM="orgGrid <info@squaremaxtech.com>"
 ENV
   )
   chown "$user:$group" "$env_file"

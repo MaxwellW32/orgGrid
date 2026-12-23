@@ -84,6 +84,36 @@ Rolling production back from GitHub: Actions → "Roll back production" → Run 
 Changing `.env.local`: edit it in the checkout, then `pm2 reload orggrid` (or `orggrid-staging`). The running
 build reads it through `releases/<env>/shared/app-env`.
 
+## The staging database from outside (temporary)
+
+Local dev shares the staging database, like Trackwise. For that, since 2026-12-23 the server's Postgres accepts
+**only** `orggrid_staging` on database `orggrid_staging` from anywhere, **only** over SSL (`hostssl` lines at the end
+of `/etc/postgresql/16/main/pg_hba.conf`), and ufw has port 5432 open. Production's database still takes local
+connections only. Postgres serves the Let's Encrypt certificate of orggrid-staging.squaremaxtech.com (copied to
+`/etc/postgresql/16/main/ssl/` and again on every renewal by `/etc/letsencrypt/renewal-hooks/deploy/orggrid-postgres.sh`),
+so clients check it with `sslmode=verify-full`:
+
+```
+DATABASE_URL=postgres://orggrid_staging:<password>@orggrid-staging.squaremaxtech.com:5432/orggrid_staging?sslmode=verify-full
+```
+
+The password is the one in `/var/www/orgGrid-staging/.env.local`. The server's staging app keeps connecting through
+127.0.0.1.
+
+### Closing the staging database
+
+When nobody needs it from outside any more:
+
+```
+sudo ufw delete allow 5432/tcp
+sudo sed -i '/orggrid_staging from anywhere/,/^hostssl orggrid_staging .*::\/0/d' /etc/postgresql/16/main/pg_hba.conf
+sudo systemctl reload postgresql@16-main
+```
+
+then point local `.env.local` files back at a local database (`npm run db:local`). Change the staging password
+too if it was shared (`sudo -u postgres psql -c "alter role orggrid_staging password '...'"`, then the same in
+`/var/www/orgGrid-staging/.env.local` and `pm2 reload orggrid-staging`).
+
 ## First-time setup (done once)
 
 1. On the server, as the app user: `sudo bash server-setup.sh you@example.com` (the file is `scripts/deploy/server-setup.sh`;

@@ -46,7 +46,10 @@ projects and tasks, their own skills and record).
 
 ## Trying it locally
 
-`npm run db:local` (leave it running), `npm run db:push`, `npm run db:seed`, `npm run dev` (port 3020). Sign in as a
+Local dev shares the **staging database** on the VPS, as in Trackwise (DATABASE_URL over verified SSL,
+docs/DEPLOY.md "The staging database from outside"; production's database is never reachable from outside). Then
+`npm run dev` (port 3020). Or use a database of your own: `npm run db:local` (leave it running), `npm run db:push`,
+`npm run db:seed` (it empties the database first: never run it against staging once real people use it). Sign in as a
 seeded persona with `GET /api/test-login?as=<admin|hr|manager|manager2|staff|booked>&secret=<TEST_MODE_SECRET>&to=/home`
 (development builds only, `lib/test-mode.ts`), or `node scripts/test-browser.mjs <persona> [path] [--width=390]` for a
 screenshot in `.test-shots/`. Personas: Lorna Reid (admin), Hannah Clarke (HR), Tommy Grant (manager of the Telmid
