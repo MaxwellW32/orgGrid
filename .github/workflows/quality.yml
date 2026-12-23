@@ -1,0 +1,83 @@
+# Every push and pull request into main or staging runs the checks. A push that passes them deploys itself:
+# staging to /var/www/OrgGrid-staging, main to /var/www/OrgGrid (production). "Run workflow" on the Actions tab
+# deploys the chosen branch's newest commit again the same way. Deploys run one at a time per environment here,
+# and one at a time on the server (deploy.sh's lock). docs/DEPLOY.md, Releases.
+name: Checks and deploys
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main, staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: Typecheck, lint, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Build-only placeholders: the build never connects, and tests use no database.
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-in-production
+      BETTER_AUTH_URL: http://localhost:3020
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:unit
+      - run: npm run build
+
+  deploy-staging:
+    name: Deploy staging
+    needs: checks
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    # Room to wait for a deploy already running on the server (up to 20 minutes), then deploy.
+    timeout-minutes: 40
+    environment: staging
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+      - name: Deploy to staging (/var/www/OrgGrid-staging)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          ORGGRID_EXPECT_COMMIT: ${{ github.sha }}
+        run: bash scripts/deploy/remote.sh staging
+
+  deploy-production:
+    name: Deploy production
+    needs: checks
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+      - name: Deploy to production (/var/www/OrgGrid)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          ORGGRID_EXPECT_COMMIT: ${{ github.sha }}
+        run: bash scripts/deploy/remote.sh production

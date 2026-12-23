@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# One-time setup of the VPS (76.13.251.107) for OrgGrid. Run it once, with sudo, as the app user:
+#
+#   sudo bash server-setup.sh <your sign-in email>
+#
+# It is safe to run again: every step checks first and skips what is already there. What it does:
+#   1. a 4 GiB swap file if the server has none (a Next.js build on this 1-CPU, 4 GB box needs it);
+#   2. starts the system Postgres 16 and keeps it on at boot;
+#   3. creates the databases orggrid_prod and orggrid_staging, each with its own login and a random password;
+#   4. creates /var/www/OrgGrid (production, branch main), /var/www/OrgGrid-staging (staging) and
+#      /var/www/orggrid-releases, owned by the app user;
+#   5. writes each folder's .env.local (mode 600): its database address, a fresh BETTER_AUTH_SECRET, its public
+#      address and the admin email. The passwords go straight into those files and are never printed;
+#   6. adds the two https sites through /usr/local/sbin/certify-subdomains.sh (nginx + Let's Encrypt):
+#      orggrid.lt.squaremaxtech.com -> 3020 and orggrid-staging.lt.squaremaxtech.com -> 3021.
+#
+# Afterwards (docs/DEPLOY.md): clone the repository into both folders, run scripts/deploy/prepare-vps.sh for each,
+# then ./deploy.sh in each. Google sign-in and email (SMTP) settings are added to the .env.local files by hand.
+set -euo pipefail
+
+admin_email=${1:-}
+[[ $admin_email == *@*.* ]] || { echo "Usage: sudo bash server-setup.sh <your sign-in email>" >&2; exit 2; }
+[[ $(id -u) == 0 ]] || { echo "Run it with sudo." >&2; exit 2; }
+user=${SUDO_USER:-}
+[[ -n $user && $user != root ]] || { echo "Run it with sudo from the app user's account (not as root directly)." >&2; exit 2; }
+group=$(id -gn "$user")
+say() { printf '[setup] %s\n' "$*"; }
+
+# 1. Swap.
+if [[ -z $(swapon --show --noheadings) ]]; then
+  if [[ ! -f /swapfile ]]; then
+    fallocate -l 4G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+  fi
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  say "Swap: 4 GiB on /swapfile."
+else
+  say "Swap: already on."
+fi
+
+# 2. Postgres.
+systemctl enable --now postgresql >/dev/null 2>&1 || true
+systemctl start postgresql@16-main 2>/dev/null || true
+for _ in $(seq 1 20); do
+  sudo -u postgres psql -qtAc 'select 1' >/dev/null 2>&1 && break
+  sleep 1
+done
+sudo -u postgres psql -qtAc 'select 1' >/dev/null || { echo "Postgres did not start: see 'sudo journalctl -u postgresql@16-main'." >&2; exit 1; }
+say "Postgres: running ($(sudo -u postgres psql -qtAc 'show server_version'))."
+
+password() { openssl rand -hex 24; }
+secret() { openssl rand -base64 32 | tr -d '\n'; }
+
+# 3–5. One database, folder and .env.local per environment.
+install -d -o "$user" -g "$group" -m 755 /var/www/orggrid-releases
+setup_environment() {
+  local environment=$1 folder=$2 database=$3 origin=$4 env_file pass
+  env_file=$folder/.env.local
+  install -d -o "$user" -g "$group" -m 755 "$folder"
+  if sudo -u postgres psql -qtAc "select 1 from pg_roles where rolname = '$database'" | grep -q 1; then
+    say "$environment: database login $database already exists."
+    pass=""
+  else
+    pass=$(password)
+    sudo -u postgres psql -q -v ON_ERROR_STOP=1 -c "create role $database login password '$pass'"
+    say "$environment: created the login $database."
+  fi
+  if ! sudo -u postgres psql -qtAc "select 1 from pg_database where datname = '$database'" | grep -q 1; then
+    sudo -u postgres psql -q -v ON_ERROR_STOP=1 -c "create database $database owner $database"
+    sudo -u postgres psql -q -v ON_ERROR_STOP=1 -c "revoke all on database $database from public"
+    say "$environment: created the database $database."
+  fi
+  if [[ -f $env_file ]]; then
+    say "$environment: $env_file already exists; left as it is."
+    return
+  fi
+  if [[ -z $pass ]]; then
+    # The login exists but its password was never written here: give it a new one.
+    pass=$(password)
+    sudo -u postgres psql -q -v ON_ERROR_STOP=1 -c "alter role $database password '$pass'"
+  fi
+  (
+    umask 077
+    cat > "$env_file" <<ENV
+# OrgGrid $environment. Written by scripts/deploy/server-setup.sh; the app reads it on every start.
+# A change here takes effect after: pm2 reload ${database/orggrid_prod/orggrid} (or the next deploy).
+DATABASE_URL=postgres://$database:$pass@127.0.0.1:5432/$database
+
+BETTER_AUTH_SECRET=$(secret)
+BETTER_AUTH_URL=$origin
+
+# Who may sign in before anyone is invited. They become admins on first sign-in.
+ADMIN_EMAILS=$admin_email
+
+# Google sign-in: remove the # and fill in (console.cloud.google.com, an OAuth client whose redirect URI is
+# $origin/api/auth/callback/google).
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+
+# Email for sign-in links: remove the # and fill in (any SMTP account; Gmail works with an app password).
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=465
+# SMTP_USER=
+# SMTP_PASS=
+# EMAIL_FROM=OrgGrid <you@example.com>
+ENV
+  )
+  chown "$user:$group" "$env_file"
+  chmod 600 "$env_file"
+  say "$environment: wrote $env_file."
+}
+setup_environment production /var/www/OrgGrid orggrid_prod https://orggrid.lt.squaremaxtech.com
+setup_environment staging /var/www/OrgGrid-staging orggrid_staging https://orggrid-staging.lt.squaremaxtech.com
+# The staging .env.local's reload hint names its own app.
+sed -i 's/pm2 reload orggrid_staging/pm2 reload orggrid-staging/' /var/www/OrgGrid-staging/.env.local
+
+# 6. https sites.
+certify=/usr/local/sbin/certify-subdomains.sh
+for site in "orggrid 3020" "orggrid-staging 3021"; do
+  read -r name port <<< "$site"
+  if grep -q "BEGIN certify: $name.lt.squaremaxtech.com " /etc/nginx/sites-enabled/lt-apps.conf 2>/dev/null; then
+    say "Site $name.lt.squaremaxtech.com: already set up."
+  else
+    printf '%s\n' "$port" | "$certify" add "$name"
+  fi
+done
+
+say "Done. Next: docs/DEPLOY.md, 'First deploy'."

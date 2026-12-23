@@ -1,0 +1,71 @@
+# OrgGrid
+
+Blue Peak's staffing and delivery app (the Intellibus capstone): who works here and what they can do, who is on which
+client project and until when, and whether each project's SOW is being delivered on time. Built on the structure of
+Trackwise (C:\Users\max\Tracker-), its reference project.
+
+## What it does
+
+- **People and skills**: everyone with a title, department, reporting line and skills at a level (Beginner,
+  Intermediate, Expert). An admin adds people (Admin, or `npm run user:add`); only people added may sign in
+  (Google or an email link), plus `ADMIN_EMAILS`, who become admins on first sign-in.
+- **Organizations → projects → deliverables → tasks**: HR or an admin adds a client and its projects, names one
+  manager and uploads the SOW (kept in Postgres, `sow_documents`). The manager breaks the SOW into deliverables, each
+  into tasks with steps, assignees and due dates; a deliverable is ticked delivered once its tasks are done.
+- **Capacity is counted in projects, never hours** (`lib/capacity.ts`): staff are on one project at a time,
+  managers lead at most two at once, HR and admins are not booked. Hard limits, checked inside the booking's
+  transaction behind an advisory lock per person (`lib/dal/bookings.ts`).
+- **Staffing**: a manager searches by skills and availability (Find people), requests a person for their project;
+  HR approves (which books them, and declines that person's other requests that no longer fit) or declines. HR
+  can also book directly and change or end a booking.
+- **Weekly plan**: everyone on projects, week by week: Free, On track, At risk, Overdue (always with a text label),
+  filtered by project, manager and skill. **Reports**: each person's track record (on time, late, average days late,
+  CSV), projects at a glance; staff see their own record only.
+- **History**: every change is in `audit_log` (append-only), with the reason a due date moved (required once a
+  date is set: `actions/delivery.ts` `dueChangeReason`). Closing writes the closure snapshot (`closed_at`,
+  `due_at_close`) so on-time never changes afterwards.
+
+Roles (`lib/permissions.ts`, pure and unit-tested): **admin** (everything, users, skills catalogue, audit),
+**hr** (clients, projects, SOWs, staffing), **manager** (their own projects: plan, request people), **staff** (their
+projects and tasks, their own skills and record).
+
+## Conventions (as in Trackwise)
+
+- Next.js 16.4.1 (`cacheComponents` off), React 19, Better Auth, Drizzle on Postgres, Tailwind 4, zod 4.
+- Data access in `lib/dal/*` takes the viewer; permissions are pure predicates; mutations are server actions in
+  `actions/`: zod parse → `requireViewer`/`requireAllowed` → permission → transaction → `record()` in the audit log →
+  `ActionResult` (`lib/forms.ts` `formAction`). Forms use `components/action-form.tsx`, which submits by hand so
+  React 19 does not clear the fields after each save.
+- Days are `YYYY-MM-DD` strings in Blue Peak's time zone (America/Jamaica, `lib/dates.ts`).
+- Schema in `db/schema.ts`, no migrations folder. Locally `npm run db:local` (an embedded Postgres on 5546) and
+  `npm run db:push`; `npm run db:seed` fills it with Blue Peak demo data (refuses when a real person exists).
+  On the server, deploys apply the schema themselves (docs/DEPLOY.md): **additions go in by themselves, removals go
+  after the switch by themselves, a rename stops the deploy** for a person to plan.
+- Checks before calling anything done: `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and
+  a look at the changed screen in the real app.
+
+## Trying it locally
+
+`npm run db:local` (leave it running), `npm run db:push`, `npm run db:seed`, `npm run dev` (port 3020). Sign in as a
+seeded persona with `GET /api/test-login?as=<admin|hr|manager|manager2|staff|booked>&secret=<TEST_MODE_SECRET>&to=/home`
+(development builds only, `lib/test-mode.ts`), or `node scripts/test-browser.mjs <persona> [path] [--width=390]` for a
+screenshot in `.test-shots/`. Personas: Lorna Reid (admin), Hannah Clarke (HR), Tommy Grant (manager of the Telmid
+"Customer portal rebuild", no team yet), Grace Bennett (manager already on two projects), John Brown (staff,
+Python/Flask, free), Kemar Lewis (staff, booked).
+
+## Branches and deploys
+
+`main` is production (https://orggrid.lt.squaremaxtech.com), `staging` is staging
+(https://orggrid-staging.lt.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
+→ the same feature branch into `main`. Never branch from `staging` or merge it into a feature branch. A push to
+either branch deploys itself once the checks pass. Everything about the server is in docs/DEPLOY.md.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

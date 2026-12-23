@@ -1,0 +1,37 @@
+name: Roll back production
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Retained release ID. Leave blank for the previous release.
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+      - name: Run deploy.sh rollback in /var/www/OrgGrid
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [[ -n $RELEASE && ! $RELEASE =~ ^[0-9]{14}-[a-f0-9]{40}-[A-Za-z0-9]{6}$ ]]; then
+            echo "::error::A release is a folder name from /var/www/orggrid-releases/production/releases."
+            exit 1
+          fi
+          bash scripts/deploy/remote.sh production rollback ${RELEASE:+"$RELEASE"}
