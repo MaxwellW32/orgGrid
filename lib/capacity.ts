@@ -2,7 +2,7 @@ import { PROJECT_LIMIT, type Role } from "@/lib/constants";
 import { addDays, type Day } from "@/lib/dates";
 
 // Booking rules, pure so they can be tested. Capacity is counted in projects, never hours: staff are on at most
-// one project at a time and managers on at most two (Andre, intake call 2026-12-21). Both are hard limits.
+// one project at a time and managers on at most two (client intake call, 2026-12-21). Both are hard limits.
 
 export type Range = { start: Day; end: Day | null };
 

@@ -8,7 +8,7 @@ import { addDays, dayOf, today, weekStart, type Day } from "@/lib/dates";
 import { weekState, type WeekState } from "@/lib/delivery";
 import { listPeople, type PersonRow } from "@/lib/dal/people";
 
-// The weekly plan: people down the side, weeks across (the spreadsheet Andre keeps today).
+// The weekly plan: people down the side, weeks across (the spreadsheet the client keeps today).
 
 export type PlanCell = {
   weekStart: Day;

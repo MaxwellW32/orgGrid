@@ -7,7 +7,7 @@ import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Org chart" };
 
-/** Organization → project → manager → team, as Andre described it; plus who reports to whom inside Blue Peak. */
+/** Organization → project → manager → team, as the client described it; plus who reports to whom inside Blue Peak. */
 export default async function OrgChartPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   await requireViewer();
   const { view } = await searchParams;

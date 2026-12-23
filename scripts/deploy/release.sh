@@ -67,7 +67,7 @@ prepare() {
   original=$(read_pointer "$root/current") || die "Current release pointer is invalid."
   former_previous=$(read_pointer "$root/previous") || die "Previous release pointer is invalid."
   mode=$(pm_state) || die "Cannot identify the PM2 app."
-  # OrgGrid has always run as release clusters; a pm2 app started by hand from the checkout is not replaced.
+  # orgGrid has always run as release clusters; a pm2 app started by hand from the checkout is not replaced.
   if [[ $mode == legacy ]]; then die "PM2 runs $ORGGRID_APP from the checkout. Releases only replace a release cluster."; fi
   if [[ -z $original && $mode == cluster ]]; then die "Cluster is running without a verified release pointer."; fi
 }

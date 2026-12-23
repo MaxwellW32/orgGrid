@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# OrgGrid deploys. On the VPS, inside a project folder: /var/www/OrgGrid is production (branch main),
-# /var/www/OrgGrid-staging is staging (branch staging).
+# orgGrid deploys. On the VPS, inside a project folder: /var/www/orgGrid is production (branch main),
+# /var/www/orgGrid-staging is staging (branch staging).
 #
 #   ./deploy.sh                     pull the newest code for this branch, build it, swap it in with no downtime
 #   ./deploy.sh rollback [release]  put the previous build back (or a kept one, by its folder name)
@@ -30,8 +30,8 @@ commit_of() { local release; release=$(readlink -- "$1" 2>/dev/null) && cat -- "
 status() {
   local environment folder live previous head shows
   for environment in production staging; do
-    folder=/var/www/OrgGrid
-    [[ $environment == staging ]] && folder=/var/www/OrgGrid-staging
+    folder=/var/www/orgGrid
+    [[ $environment == staging ]] && folder=/var/www/orgGrid-staging
     live=$(commit_of "/var/www/orggrid-releases/$environment/current")
     previous=$(commit_of "/var/www/orggrid-releases/$environment/previous")
     head=$(git -C "$folder" rev-parse HEAD 2>/dev/null || echo "?")

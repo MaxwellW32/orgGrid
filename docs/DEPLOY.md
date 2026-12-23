@@ -1,12 +1,12 @@
-# Deploying OrgGrid
+# Deploying orgGrid
 
-Both copies run on the VPS at 76.13.251.107, behind nginx, with their own database in the server's Postgres 16.
+Both copies run on the team VPS, behind nginx, with their own database in the server's Postgres 16.
 
 | | Production | Staging |
 | --- | --- | --- |
 | Branch | `main` | `staging` |
 | Address | https://orggrid.lt.squaremaxtech.com | https://orggrid-staging.lt.squaremaxtech.com |
-| Checkout (source and `.env.local`) | `/var/www/OrgGrid` | `/var/www/OrgGrid-staging` |
+| Checkout (source and `.env.local`) | `/var/www/orgGrid` | `/var/www/orgGrid-staging` |
 | Builds | `/var/www/orggrid-releases/production` | `/var/www/orggrid-releases/staging` |
 | pm2 app, port | `orggrid`, 3020 | `orggrid-staging`, 3021 |
 | Database | `orggrid_prod` | `orggrid_staging` |
@@ -56,7 +56,7 @@ deploy; then remove the old column in a later commit, which the deploy drops by 
 When that is too much for the change, agree a short window with the team, then on the server:
 
 ```
-cd /var/www/OrgGrid-staging     # staging first, then /var/www/OrgGrid for production
+cd /var/www/orgGrid-staging     # staging first, then /var/www/orgGrid for production
 pm2 stop orggrid-staging        # the window starts: the site shows nginx's 502 page
 npm run db:backup               # a JSON copy of every table in backups/<time>
 git pull && npm ci && npm run db:push    # drizzle-kit asks "rename or new?" — answer rename
@@ -69,8 +69,8 @@ chat.
 ## By hand on the server
 
 ```
-ssh max@76.13.251.107
-cd /var/www/OrgGrid                  # or /var/www/OrgGrid-staging
+ssh <app user>@<server>
+cd /var/www/orgGrid                  # or /var/www/orgGrid-staging
 ./deploy.sh                          # pull and deploy this branch's newest commit
 ./deploy.sh status                   # what each environment runs
 ./deploy.sh rollback                 # put the previous build back
@@ -86,17 +86,17 @@ build reads it through `releases/<env>/shared/app-env`.
 
 ## First-time setup (done once)
 
-1. On the server, as `max`: `sudo bash server-setup.sh you@example.com` (the file is `scripts/deploy/server-setup.sh`;
+1. On the server, as the app user: `sudo bash server-setup.sh you@example.com` (the file is `scripts/deploy/server-setup.sh`;
    copy it over or run it from a clone). It adds swap, starts Postgres, creates both databases and logins, the folders,
    each `.env.local` with fresh secrets (never printed), and the two https sites. The email becomes the first admin.
 2. Clone into both folders (they already hold `.env.local`, which git ignores):
-   `cd /var/www/OrgGrid && git init -b main && git remote add origin git@github-orggrid:MaxwellW32/orggrid.git && git fetch origin && git checkout -t origin/main`
-   and the same with `staging` in `/var/www/OrgGrid-staging`. The server reads the repository with a read-only
+   `cd /var/www/orgGrid && git init -b main && git remote add origin git@github-orggrid:MaxwellW32/orgGrid.git && git fetch origin && git checkout -t origin/main`
+   and the same with `staging` in `/var/www/orgGrid-staging`. The server reads the repository with a read-only
    deploy key (`~/.ssh/config` host `github-orggrid`).
-3. `bash scripts/deploy/prepare-vps.sh production` in `/var/www/OrgGrid`, `... staging` in the staging folder. It
+3. `bash scripts/deploy/prepare-vps.sh production` in `/var/www/orgGrid`, `... staging` in the staging folder. It
    also installs the deploy gate.
 4. `./deploy.sh` in each folder for the first release. Its schema step creates every table.
-5. GitHub repository secrets: `VPS_HOST` (76.13.251.107), `VPS_USER` (max), `VPS_SSH_KEY` (the private half of
+5. GitHub repository secrets: `VPS_HOST` (the server's address), `VPS_USER` (the app user), `VPS_SSH_KEY` (the private half of
    a key used only for deploys), `VPS_HOST_KEY` (the server's `ssh-ed25519 ...` host key). The key's line in
    `~/.ssh/authorized_keys` starts `command="/var/www/orggrid-releases/gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
    Environments `production` and `staging` exist on GitHub (Settings → Environments) so their runs are named.

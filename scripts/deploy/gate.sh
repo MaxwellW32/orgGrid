@@ -14,8 +14,8 @@ set -euo pipefail
 read -r -a words <<< "${SSH_ORIGINAL_COMMAND:-}"
 folder_of() {
   case $1 in
-    production) echo /var/www/OrgGrid ;;
-    staging) echo /var/www/OrgGrid-staging ;;
+    production) echo /var/www/orgGrid ;;
+    staging) echo /var/www/orgGrid-staging ;;
     *) echo "[deploy] Unknown environment '$1'." >&2; exit 2 ;;
   esac
 }
@@ -35,10 +35,10 @@ case "${words[0]:-}:${#words[@]}" in
     cd -- "$folder" && exec bash deploy.sh rollback
     ;;
   status:1)
-    cd /var/www/OrgGrid && exec bash deploy.sh status
+    cd /var/www/orgGrid && exec bash deploy.sh status
     ;;
   *)
-    echo "[deploy] This key only deploys OrgGrid: deploy <production|staging> <commit>, rollback <environment> [release], status." >&2
+    echo "[deploy] This key only deploys orgGrid: deploy <production|staging> <commit>, rollback <environment> [release], status." >&2
     exit 2
     ;;
 esac

@@ -22,7 +22,7 @@ jobs:
         with:
           sparse-checkout: scripts/deploy
           persist-credentials: false
-      - name: Run deploy.sh rollback in /var/www/OrgGrid
+      - name: Run deploy.sh rollback in /var/www/orgGrid
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}

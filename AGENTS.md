@@ -1,8 +1,8 @@
-# OrgGrid
+# orgGrid
 
 Blue Peak's staffing and delivery app (the Intellibus capstone): who works here and what they can do, who is on which
 client project and until when, and whether each project's SOW is being delivered on time. Built on the structure of
-Trackwise (C:\Users\max\Tracker-), its reference project.
+Trackwise, its reference project.
 
 ## What it does
 

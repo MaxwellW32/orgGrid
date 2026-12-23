@@ -11,14 +11,14 @@ import { sendMail } from "@/lib/mail";
 import { magicLinkEmail } from "@/lib/mail/templates";
 
 // Better Auth: database sessions in our own tables, Google plus an email sign-in link. Only people an admin
-// added can sign in (Andre: the admin "gives out logins"), and only while active. ADMIN_EMAILS may sign in on an
+// added can sign in (the client: the admin "gives out logins"), and only while active. ADMIN_EMAILS may sign in on an
 // empty database and become admins, which is how the first admin gets in.
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 export const googleEnabled = Boolean(googleClientId && googleClientSecret);
 
-export const NOT_INVITED = "That email isn't set up in OrgGrid yet. Ask an admin to add you.";
+export const NOT_INVITED = "That email isn't set up in orgGrid yet. Ask an admin to add you.";
 
 export function adminEmails(): string[] {
   return (process.env.ADMIN_EMAILS ?? "")

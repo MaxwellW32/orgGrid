@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /*
- * Blue Peak's brand guidelines (colours, fonts) are on their way from Andre. Until then these are placeholders:
- * swap the values here and every screen follows. Light theme only (Andre: no dark mode).
+ * Blue Peak's brand guidelines (colours, fonts) are on their way from the client. Until then these are placeholders:
+ * swap the values here and every screen follows. Light theme only (the client: no dark mode).
  */
 :root {
   --brand: #0b4f8a;

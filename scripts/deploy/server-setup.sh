@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of the VPS (76.13.251.107) for OrgGrid. Run it once, with sudo, as the app user:
+# One-time setup of the VPS for orgGrid. Run it once, with sudo, as the app user:
 #
 #   sudo bash server-setup.sh <your sign-in email>
 #
@@ -7,7 +7,7 @@
 #   1. a 4 GiB swap file if the server has none (a Next.js build on this 1-CPU, 4 GB box needs it);
 #   2. starts the system Postgres 16 and keeps it on at boot;
 #   3. creates the databases orggrid_prod and orggrid_staging, each with its own login and a random password;
-#   4. creates /var/www/OrgGrid (production, branch main), /var/www/OrgGrid-staging (staging) and
+#   4. creates /var/www/orgGrid (production, branch main), /var/www/orgGrid-staging (staging) and
 #      /var/www/orggrid-releases, owned by the app user;
 #   5. writes each folder's .env.local (mode 600): its database address, a fresh BETTER_AUTH_SECRET, its public
 #      address and the admin email. The passwords go straight into those files and are never printed;
@@ -84,7 +84,7 @@ setup_environment() {
   (
     umask 077
     cat > "$env_file" <<ENV
-# OrgGrid $environment. Written by scripts/deploy/server-setup.sh; the app reads it on every start.
+# orgGrid $environment. Written by scripts/deploy/server-setup.sh; the app reads it on every start.
 # A change here takes effect after: pm2 reload ${database/orggrid_prod/orggrid} (or the next deploy).
 DATABASE_URL=postgres://$database:$pass@127.0.0.1:5432/$database
 
@@ -104,17 +104,17 @@ ADMIN_EMAILS=$admin_email
 # SMTP_PORT=465
 # SMTP_USER=
 # SMTP_PASS=
-# EMAIL_FROM=OrgGrid <you@example.com>
+# EMAIL_FROM=orgGrid <you@example.com>
 ENV
   )
   chown "$user:$group" "$env_file"
   chmod 600 "$env_file"
   say "$environment: wrote $env_file."
 }
-setup_environment production /var/www/OrgGrid orggrid_prod https://orggrid.lt.squaremaxtech.com
-setup_environment staging /var/www/OrgGrid-staging orggrid_staging https://orggrid-staging.lt.squaremaxtech.com
+setup_environment production /var/www/orgGrid orggrid_prod https://orggrid.lt.squaremaxtech.com
+setup_environment staging /var/www/orgGrid-staging orggrid_staging https://orggrid-staging.lt.squaremaxtech.com
 # The staging .env.local's reload hint names its own app.
-sed -i 's/pm2 reload orggrid_staging/pm2 reload orggrid-staging/' /var/www/OrgGrid-staging/.env.local
+sed -i 's/pm2 reload orggrid_staging/pm2 reload orggrid-staging/' /var/www/orgGrid-staging/.env.local
 
 # 6. https sites.
 certify=/usr/local/sbin/certify-subdomains.sh

@@ -1,4 +1,4 @@
-export const APP_NAME = "OrgGrid";
+export const APP_NAME = "orgGrid";
 export const COMPANY_NAME = "Blue Peak";
 
 export const ROLES = ["staff", "manager", "hr", "admin"] as const;
@@ -34,7 +34,7 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
 export const DELIVERABLE_STATES = ["open", "done"] as const;
 export type DeliverableState = (typeof DELIVERABLE_STATES)[number];
 
-/** How many projects one person may be on at the same time (Andre, intake call 2026-12-21). */
+/** How many projects one person may be on at the same time (client intake call, 2026-12-21). */
 export const PROJECT_LIMIT: Record<Role, number> = { staff: 1, manager: 2, hr: 0, admin: 0 };
 
 export const LIMITS = {

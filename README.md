@@ -1,4 +1,4 @@
-# OrgGrid
+# orgGrid
 
 Staffing and delivery for Blue Peak: people and skills, who is on which client project, and whether each SOW is
 delivered on time. See AGENTS.md for what it does and how it is built, and docs/DEPLOY.md for the servers.

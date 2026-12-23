@@ -10,8 +10,8 @@ import { getViewer } from "@/lib/viewer";
 export const metadata: Metadata = { title: "Sign in" };
 
 const ERRORS: Record<string, string> = {
-  signup_disabled: "That account isn't set up in OrgGrid yet. Ask an admin to add you.",
-  unable_to_create_user: "That account isn't set up in OrgGrid yet. Ask an admin to add you.",
+  signup_disabled: "That account isn't set up in orgGrid yet. Ask an admin to add you.",
+  unable_to_create_user: "That account isn't set up in orgGrid yet. Ask an admin to add you.",
   account_not_linked: "Sign in with the email link instead, then try Google again.",
   INVALID_TOKEN: "That sign-in link has expired or was already used. Ask for a new one.",
   EXPIRED_TOKEN: "That sign-in link has expired. Ask for a new one.",

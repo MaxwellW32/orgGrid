@@ -13,4 +13,4 @@ export const smtpConfig = {
 
 export const smtpConfigured = Boolean(user && pass);
 
-export const mailFrom = process.env.EMAIL_FROM ?? `OrgGrid <${user ?? "no-reply@localhost"}>`;
+export const mailFrom = process.env.EMAIL_FROM ?? `orgGrid <${user ?? "no-reply@localhost"}>`;

@@ -1,5 +1,5 @@
 # Every push and pull request into main or staging runs the checks. A push that passes them deploys itself:
-# staging to /var/www/OrgGrid-staging, main to /var/www/OrgGrid (production). "Run workflow" on the Actions tab
+# staging to /var/www/orgGrid-staging, main to /var/www/orgGrid (production). "Run workflow" on the Actions tab
 # deploys the chosen branch's newest commit again the same way. Deploys run one at a time per environment here,
 # and one at a time on the server (deploy.sh's lock). docs/DEPLOY.md, Releases.
 name: Checks and deploys
@@ -49,7 +49,7 @@ jobs:
         with:
           sparse-checkout: scripts/deploy
           persist-credentials: false
-      - name: Deploy to staging (/var/www/OrgGrid-staging)
+      - name: Deploy to staging (/var/www/orgGrid-staging)
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -73,7 +73,7 @@ jobs:
         with:
           sparse-checkout: scripts/deploy
           persist-credentials: false
-      - name: Deploy to production (/var/www/OrgGrid)
+      - name: Deploy to production (/var/www/orgGrid)
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}

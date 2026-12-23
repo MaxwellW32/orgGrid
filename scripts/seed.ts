@@ -4,7 +4,7 @@
  *
  *   npm run db:seed            (refuses when the database has any real person in it)
  *
- * It replaces everything in the database's OrgGrid tables. Dates are relative to today, so the demo is always fresh.
+ * It replaces everything in the database's orgGrid tables. Dates are relative to today, so the demo is always fresh.
  */
 import "./load-env";
 import { sql } from "drizzle-orm";
