@@ -55,8 +55,8 @@ Python/Flask, free), Kemar Lewis (staff, booked).
 
 ## Branches and deploys
 
-`main` is production (https://orggrid.lt.squaremaxtech.com), `staging` is staging
-(https://orggrid-staging.lt.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
+`main` is production (https://orggrid.squaremaxtech.com), `staging` is staging
+(https://orggrid-staging.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
 → the same feature branch into `main`. Never branch from `staging` or merge it into a feature branch. A push to
 either branch deploys itself once the checks pass. Everything about the server is in docs/DEPLOY.md.
 

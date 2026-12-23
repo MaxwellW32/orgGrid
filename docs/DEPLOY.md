@@ -5,7 +5,7 @@ Both copies run on the team VPS, behind nginx, with their own database in the se
 | | Production | Staging |
 | --- | --- | --- |
 | Branch | `main` | `staging` |
-| Address | https://orggrid.lt.squaremaxtech.com | https://orggrid-staging.lt.squaremaxtech.com |
+| Address | https://orggrid.squaremaxtech.com | https://orggrid-staging.squaremaxtech.com |
 | Checkout (source and `.env.local`) | `/var/www/orgGrid` | `/var/www/orgGrid-staging` |
 | Builds | `/var/www/orggrid-releases/production` | `/var/www/orggrid-releases/staging` |
 | pm2 app, port | `orggrid`, 3020 | `orggrid-staging`, 3021 |

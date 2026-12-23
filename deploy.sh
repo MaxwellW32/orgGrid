@@ -63,10 +63,10 @@ branch=$(git branch --show-current 2>/dev/null || true)
 case $branch in
   main)
     environment=production app=orggrid port=3020 ecosystem=ecosystem.config.js
-    origin=https://orggrid.lt.squaremaxtech.com ;;
+    origin=https://orggrid.squaremaxtech.com ;;
   staging)
     environment=staging app=orggrid-staging port=3021 ecosystem=ecosystem.staging.config.js
-    origin=https://orggrid-staging.lt.squaremaxtech.com ;;
+    origin=https://orggrid-staging.squaremaxtech.com ;;
   *) die "This folder is on '${branch:-a detached commit}'. Production deploys main, staging deploys staging." ;;
 esac
 

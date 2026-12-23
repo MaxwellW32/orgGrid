@@ -12,7 +12,9 @@
 #   5. writes each folder's .env.local (mode 600): its database address, a fresh BETTER_AUTH_SECRET, its public
 #      address and the admin email. The passwords go straight into those files and are never printed;
 #   6. adds the two https sites through /usr/local/sbin/certify-subdomains.sh (nginx + Let's Encrypt):
-#      orggrid.lt.squaremaxtech.com -> 3020 and orggrid-staging.lt.squaremaxtech.com -> 3021.
+#      orggrid.squaremaxtech.com -> 3020 and orggrid-staging.squaremaxtech.com -> 3021. Each name needs its own
+#      A record pointing at this server in Hostinger's DNS for squaremaxtech.com: the *.squaremaxtech.com
+#      wildcard points at another server.
 #
 # Afterwards (docs/DEPLOY.md): clone the repository into both folders, run scripts/deploy/prepare-vps.sh for each,
 # then ./deploy.sh in each. Google sign-in and email (SMTP) settings are added to the .env.local files by hand.
@@ -111,19 +113,20 @@ ENV
   chmod 600 "$env_file"
   say "$environment: wrote $env_file."
 }
-setup_environment production /var/www/orgGrid orggrid_prod https://orggrid.lt.squaremaxtech.com
-setup_environment staging /var/www/orgGrid-staging orggrid_staging https://orggrid-staging.lt.squaremaxtech.com
+setup_environment production /var/www/orgGrid orggrid_prod https://orggrid.squaremaxtech.com
+setup_environment staging /var/www/orgGrid-staging orggrid_staging https://orggrid-staging.squaremaxtech.com
 # The staging .env.local's reload hint names its own app.
 sed -i 's/pm2 reload orggrid_staging/pm2 reload orggrid-staging/' /var/www/orgGrid-staging/.env.local
 
 # 6. https sites.
 certify=/usr/local/sbin/certify-subdomains.sh
-for site in "orggrid 3020" "orggrid-staging 3021"; do
-  read -r name port <<< "$site"
-  if grep -q "BEGIN certify: $name.lt.squaremaxtech.com " /etc/nginx/sites-enabled/lt-apps.conf 2>/dev/null; then
-    say "Site $name.lt.squaremaxtech.com: already set up."
+for site in "orggrid.squaremaxtech.com 3020" "orggrid-staging.squaremaxtech.com 3021"; do
+  read -r domain port <<< "$site"
+  if grep -q "BEGIN certify: $domain " /etc/nginx/sites-enabled/lt-apps.conf 2>/dev/null; then
+    say "Site $domain: already set up."
   else
-    printf '%s\n' "$port" | "$certify" add "$name"
+    # The port, then yes if the helper asks to reuse a port another site already proxies to.
+    printf '%s\ny\n' "$port" | "$certify" add "$domain"
   fi
 done
 
