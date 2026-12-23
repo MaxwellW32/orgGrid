@@ -114,6 +114,14 @@ then point local `.env.local` files back at a local database (`npm run db:local`
 too if it was shared (`sudo -u postgres psql -c "alter role orggrid_staging password '...'"`, then the same in
 `/var/www/orgGrid-staging/.env.local` and `pm2 reload orggrid-staging`).
 
+## Test accounts on staging
+
+With `DEMO_LOGIN=on` in the staging checkout's `.env.local`, the staging login page lists the seeded test accounts
+(Lorna, Hannah, Tommy, Grace, John, Kemar) in a dropdown, one click each. Anyone
+who can open the staging site can use them, admin included, so it stays practice data only. The switch is read from the
+environment file, so after changing it reload the app (`pm2 reload orggrid-staging`). Production never shows it: the
+check looks at the release folder, not only the file.
+
 ## First-time setup (done once)
 
 1. On the server, as the app user: `sudo bash server-setup.sh you@example.com` (the file is `scripts/deploy/server-setup.sh`;
