@@ -215,7 +215,7 @@ export function StepToggle({ id, label, done, disabled }: { id: string; label: s
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="done" value={done ? "false" : "true"} />
       <button type="submit" disabled={disabled} className="flex items-center gap-2 text-left text-sm disabled:cursor-default">
-        <span aria-hidden className={`inline-flex size-4 items-center justify-center rounded border ${done ? "border-ok bg-ok text-white" : "border-line bg-surface"}`}>
+        <span aria-hidden className={`inline-flex size-4 items-center justify-center rounded border ${done ? "border-[#0A1033] bg-ok text-white" : "border-line bg-surface"}`}>
           {done ? "✓" : ""}
         </span>
         <span className={done ? "text-muted line-through" : ""}>{label}</span>

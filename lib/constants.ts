@@ -1,4 +1,4 @@
-export const APP_NAME = "orgGrid";
+export const APP_NAME = "PlanHR";
 export const COMPANY_NAME = "Blue Peak";
 
 export const ROLES = ["staff", "manager", "hr", "admin"] as const;

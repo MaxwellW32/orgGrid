@@ -18,7 +18,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const filtered = Boolean(filters.q || filters.skillIds || role || availability);
   return (
     <>
-      <PageHeader title="People" subtitle="Everyone at Blue Peak: what they do, what they know and what they're on." />
+      <PageHeader title="People" subtitle="Everyone in PlanHR: what they do, what they know and what they're on." />
       <form className="mb-4 flex flex-wrap items-end gap-2">
         <label className="min-w-56">
           <span className="label">Search</span>
