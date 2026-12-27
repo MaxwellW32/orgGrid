@@ -31,7 +31,7 @@ export function PlanGrid({ weeks, rows, thisWeek }: { weeks: Day[]; rows: PlanRo
                 <div className="text-xs text-muted">{row.person.role === "manager" ? "Manager" : row.person.title}</div>
               </td>
               {row.cells.map((cell) => (
-                <td key={cell.weekStart} className={`min-w-36 ${cellTone[cell.state]} ${cell.weekStart === thisWeek ? "border-x-2 border-x-brand/40" : ""}`}>
+                <td key={cell.weekStart} className={`min-w-36 ${cellTone[cell.state]} ${cell.weekStart === thisWeek ? "border-x-2 border-x-[#D8DDEC]" : ""}`}>
                   <WeekStateBadge state={cell.state} />
                   {cell.projects.length ? (
                     <div className="mt-1 text-xs font-semibold">

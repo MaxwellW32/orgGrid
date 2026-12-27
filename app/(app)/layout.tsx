@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/nav";
 import { SignOutButton } from "@/components/sign-out-button";
-import { APP_NAME, COMPANY_NAME, ROLE_LABEL } from "@/lib/constants";
+import { APP_NAME, ROLE_LABEL } from "@/lib/constants";
 import { navFor } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
@@ -9,11 +9,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const viewer = await requireViewer();
   return (
     <div className="min-h-screen md:grid md:grid-cols-[220px_1fr]">
+      <Link href="/home" aria-label="Go to home" className="fixed left-4 top-4 z-50">
+        <img src="/bluepeak-logo.svg" alt="Blue Peak" className="h-[20px] w-auto" />
+      </Link>
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-2 px-4 py-3 md:block">
+        <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-[34px] md:block">
           <Link href="/home" className="block">
-            <div className="text-xs font-bold tracking-wide text-brand uppercase">{COMPANY_NAME}</div>
-            <div className="text-lg font-bold">{APP_NAME}</div>
+            <div className="mt-[20px] text-lg font-bold">{APP_NAME}</div>
           </Link>
         </div>
         <Nav items={navFor(viewer)} />

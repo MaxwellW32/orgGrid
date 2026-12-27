@@ -5,15 +5,15 @@
  * swap the values here and every screen follows. Light theme only (the client: no dark mode).
  */
 :root {
-  --brand: #0b4f8a;
-  --brand-strong: #083b67;
+  --brand: #1D3DF0;
+  --brand-strong: #1D3DF0;
   --brand-soft: #e7f0f9;
   --brand-ink: #ffffff;
   --page: #f6f7f9;
   --surface: #ffffff;
-  --border: #dfe3e9;
+  --border: #D8DDEC;
   --text: #1d2330;
-  --muted: #5b6475;
+  --muted: #5A6280;
   --ok: #1f7a4d;
   --ok-soft: #e5f4ec;
   --warn: #9a5800;
@@ -49,7 +49,24 @@ html {
   color-scheme: light;
 }
 
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2 {
+  font-family: var(--font-geologica), var(--font-sans);
+}
+
+p {
+  font-family: var(--font-hanken-grotesk), var(--font-sans);
+}
+
 body {
+  position: relative;
+  isolation: isolate;
   background: var(--page);
   color: var(--text);
   font-family: var(--font-sans);
@@ -57,21 +74,37 @@ body {
   line-height: 1.5;
 }
 
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("/mountain-background.svg") right bottom / auto 700px no-repeat;
+  content: "";
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 @layer components {
+  a:hover,
+  button:hover,
+  [class*="hover:text"]:hover {
+    color: #1D3DF0;
+  }
+
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink whitespace-nowrap hover:bg-page disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-brand bg-brand text-white hover:bg-brand-strong;
+    @apply border-[#0A1033] bg-[#1D3DF0] text-white hover:border-[#0A1033] hover:bg-[#1429B0];
   }
   .btn-danger {
-    @apply border-danger text-danger hover:bg-danger-soft;
+    @apply border-[#0A1033] text-danger hover:bg-danger-soft;
   }
   .btn-sm {
     @apply px-2 py-1 text-xs;
   }
   .input {
-    @apply w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-2 focus:outline-brand/25;
+    @apply w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-muted focus:border-[#D8DDEC] focus:outline-2 focus:outline-[#D8DDEC]/25;
   }
   .label {
     @apply mb-1 block text-xs font-semibold text-muted uppercase tracking-wide;
@@ -86,22 +119,22 @@ body {
     @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
   }
   .badge-ok {
-    @apply border-ok/30 bg-ok-soft text-ok;
+    @apply border-[#0A1033] bg-[#DDF3E8] text-[#0B6545];
   }
   .badge-warn {
-    @apply border-warn/30 bg-warn-soft text-warn;
+    @apply border-[#0A1033] bg-[#FFEFC9] text-[#7A4A00];
   }
   .badge-danger {
-    @apply border-danger/30 bg-danger-soft text-danger;
+    @apply border-[#0A1033] bg-[#FFE3E6] text-[#A8152A];
   }
   .badge-free {
-    @apply border-free/30 bg-free-soft text-free;
+    @apply border-[#0A1033] bg-free-soft text-free;
   }
   .badge-muted {
     @apply border-line bg-page text-muted;
   }
   .badge-brand {
-    @apply border-brand/30 bg-brand-soft text-brand;
+    @apply border-[#0A1033] bg-brand-soft text-brand;
   }
   .table {
     @apply w-full border-collapse text-sm;
@@ -113,7 +146,7 @@ body {
     @apply border-b border-line px-3 py-2 align-top;
   }
   .link {
-    @apply font-semibold text-brand hover:underline;
+    @apply font-semibold text-[#1429B0] hover:underline;
   }
   .h1 {
     @apply text-2xl font-bold tracking-tight;
