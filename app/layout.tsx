@@ -15,7 +15,7 @@ const hankenGrotesk = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: { default: `${APP_NAME} · ${COMPANY_NAME}`, template: `%s · ${APP_NAME}` },
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: `Who is on what, week by week, at ${COMPANY_NAME}.`,
   robots: { index: false, follow: false },
 };

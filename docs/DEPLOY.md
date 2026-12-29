@@ -1,11 +1,13 @@
-# Deploying orgGrid
+# Deploying PlanHR
+
+The app was first called orgGrid, and the server's folders, pm2 apps and databases keep that name.
 
 Both copies run on the team VPS, behind nginx, with their own database in the server's Postgres 16.
 
 | | Production | Staging |
 | --- | --- | --- |
 | Branch | `main` | `staging` |
-| Address | https://orggrid.squaremaxtech.com | https://orggrid-staging.squaremaxtech.com |
+| Address (`BETTER_AUTH_URL`) | https://planhr.squaremaxtech.com | https://planhr-staging.squaremaxtech.com |
 | Checkout (source and `.env.local`) | `/var/www/orgGrid` | `/var/www/orgGrid-staging` |
 | Builds | `/var/www/orggrid-releases/production` | `/var/www/orggrid-releases/staging` |
 | pm2 app, port | `orggrid`, 3020 | `orggrid-staging`, 3021 |
@@ -83,6 +85,22 @@ Rolling production back from GitHub: Actions → "Roll back production" → Run 
 
 Changing `.env.local`: edit it in the checkout, then `pm2 reload orggrid` (or `orggrid-staging`). The running
 build reads it through `releases/<env>/shared/app-env`.
+
+## Moving to the planhr addresses
+
+Until this is done, the app answers on its first addresses, `orggrid.squaremaxtech.com` and
+`orggrid-staging.squaremaxtech.com`. The code works on either: a deploy checks whichever address `BETTER_AUTH_URL`
+names. Staging first, then the same for production (`planhr`, port 3020, `/var/www/orgGrid`, `orggrid`):
+
+1. DNS: an A record for `planhr-staging` with this server's address. The domain's catch-all points at another server, so
+   without its own record the name opens the wrong machine.
+2. Google Cloud console, the app's OAuth client: add `https://planhr-staging.squaremaxtech.com/api/auth/callback/google`
+   to the redirect URIs (keep the old one until the end).
+3. `sudo certify-subdomains.sh add planhr-staging.squaremaxtech.com`, port 3021: the site and its certificate.
+4. In `/var/www/orgGrid-staging/.env.local`: `BETTER_AUTH_URL=https://planhr-staging.squaremaxtech.com`, then
+   `pm2 reload orggrid-staging`. Everyone signs in once more.
+5. In nginx, make the old name's `location /` answer `return 301 https://planhr-staging.squaremaxtech.com$request_uri;`, so
+   old links keep working. Keep its certificate: the staging database is still reached by the old name (below).
 
 ## The staging database from outside (temporary)
 

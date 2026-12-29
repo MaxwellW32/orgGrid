@@ -1,4 +1,4 @@
-# orgGrid
+# PlanHR
 
 Bluepeak's staffing and delivery app (the Intellibus capstone): who works here and what they can do, who is on which
 client project and until when, and whether each project's SOW is being delivered on time. Built on the structure of
@@ -43,6 +43,13 @@ projects and tasks, their own skills and record).
 - The first-time walkthrough is `lib/tour.ts` (the words, one step per menu item) and `components/tour.tsx`. It opens
   once per person and browser (localStorage); `scripts/test-browser.mjs` turns it off unless `--tour` is given.
 
+## The name
+
+The app is **PlanHR** everywhere a person can see it (`APP_NAME`, `lib/constants.ts`). It was first called orgGrid, and
+that name stays only in the plumbing nobody sees: the GitHub repository, the server's folders, pm2 apps and databases,
+and the `ORGGRID_*` settings. Don't rename those in passing: a deploy finds the running app by them. Bluepeak is the
+company using it.
+
 ## Conventions (as in Trackwise)
 
 - Next.js 16.4.1 (`cacheComponents` off), React 19, Better Auth, Drizzle on Postgres, Tailwind 4, zod 4.
@@ -72,13 +79,13 @@ Python/Flask, free), Kemar Lewis (staff, booked).
 
 **Demo sign-in** (`demoLoginEnabled`, `actions/demo-login.ts`, `components/demo-sign-in.tsx`): the login page lists
 the test accounts in a dropdown with "Sign in as", one click, no secret typed. On for a dev server with TEST_MODE_SECRET set and for staging with `DEMO_LOGIN=on` in its .env.local; never in
-the production release (its release folder is checked, whatever .env.local says). Only `@orggrid.test` accounts can be
+the production release (its release folder is checked, whatever .env.local says). Only `@planhr.test` accounts can be
 signed in this way; one browser profile holds one sign-in, so two people at once need two profiles.
 
 ## Branches and deploys
 
-`main` is production (https://orggrid.squaremaxtech.com), `staging` is staging
-(https://orggrid-staging.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
+`main` is production (https://planhr.squaremaxtech.com), `staging` is staging
+(https://planhr-staging.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
 → the same feature branch into `main`. Never branch from `staging` or merge it into a feature branch. A push to
 either branch deploys itself once the checks pass. Everything about the server is in docs/DEPLOY.md.
 
