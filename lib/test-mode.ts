@@ -14,8 +14,6 @@ import type { Role } from "@/lib/constants";
  */
 
 export const TEST_EMAIL_DOMAIN = "@planhr.test";
-/** From before the app was called PlanHR: a database seeded then still has these, and they keep working. */
-const OLD_TEST_EMAIL_DOMAIN = "@orggrid.test";
 
 type Persona = { email: string; name: string; role: Role; about: string };
 
@@ -32,13 +30,7 @@ export type TestPersona = keyof typeof TEST_PERSONAS;
 export const TEST_PERSONA_NAMES = Object.keys(TEST_PERSONAS) as TestPersona[];
 
 export function isTestEmail(email: string | null | undefined): boolean {
-  return typeof email === "string" && [TEST_EMAIL_DOMAIN, OLD_TEST_EMAIL_DOMAIN].some((domain) => email.toLowerCase().endsWith(domain));
-}
-
-/** The addresses a persona may have in the database: today's, then the old one. */
-export function personaEmails(persona: TestPersona): string[] {
-  const { email } = TEST_PERSONAS[persona];
-  return [email, email.replace(TEST_EMAIL_DOMAIN, OLD_TEST_EMAIL_DOMAIN)];
+  return typeof email === "string" && email.toLowerCase().endsWith(TEST_EMAIL_DOMAIN);
 }
 
 export function isTestPersona(value: string): value is TestPersona {
