@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 
 # The build-and-swap engine behind ./deploy.sh, which sources it and calls deploy_release or rollback_release.
-# A release is one exact commit built in its own folder under $ORGGRID_RELEASE_ROOT/releases; pm2 starts the new
+# A release is one exact commit built in its own folder under $PLANHR_RELEASE_ROOT/releases; pm2 starts the new
 # workers while the old ones still serve, checks them, then moves the current and previous pointers.
 set -euo pipefail
 umask 022
 
-: "${ORGGRID_REPOSITORY:?Run ./deploy.sh}"
-: "${ORGGRID_RELEASE_ROOT:?Run ./deploy.sh}"
-: "${ORGGRID_APP:?Run ./deploy.sh}"
-: "${ORGGRID_PUBLIC_ORIGIN:?Run ./deploy.sh}"
-: "${ORGGRID_PORT:?Run ./deploy.sh}"
-: "${ORGGRID_ECOSYSTEM:?Run ./deploy.sh}"
+: "${PLANHR_REPOSITORY:?Run ./deploy.sh}"
+: "${PLANHR_RELEASE_ROOT:?Run ./deploy.sh}"
+: "${PLANHR_APP:?Run ./deploy.sh}"
+: "${PLANHR_PUBLIC_ORIGIN:?Run ./deploy.sh}"
+: "${PLANHR_PORT:?Run ./deploy.sh}"
+: "${PLANHR_ECOSYSTEM:?Run ./deploy.sh}"
 
-root=$ORGGRID_RELEASE_ROOT
-repo=$ORGGRID_REPOSITORY
+root=$PLANHR_RELEASE_ROOT
+repo=$PLANHR_REPOSITORY
 tools=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 shared=$root/shared
 releases=$root/releases
@@ -55,10 +55,10 @@ read_pointer() {
     printf '%s' "$target"
   fi
 }
-pm_state() { node "$tools/verify.mjs" mode "$ORGGRID_APP" "$repo" "$launcher"; }
+pm_state() { node "$tools/verify.mjs" mode "$PLANHR_APP" "$repo" "$launcher"; }
 prepare() {
   [[ -f $shared/enabled && -r $shared/app-env && -r $shared/action-key && -f $launcher ]] ||
-    die "Release deployment is not prepared for $ORGGRID_APP."
+    die "Release deployment is not prepared for $PLANHR_APP."
   [[ -d $releases && ! -L $releases && -d $assets && ! -L $assets ]] || die "Unexpected release directories."
   workers=2
   if [[ -f $shared/workers ]]; then read -r workers < "$shared/workers"; fi
@@ -68,31 +68,31 @@ prepare() {
   former_previous=$(read_pointer "$root/previous") || die "Previous release pointer is invalid."
   mode=$(pm_state) || die "Cannot identify the PM2 app."
   # PlanHR has always run as release clusters; a pm2 app started by hand from the checkout is not replaced.
-  if [[ $mode == legacy ]]; then die "PM2 runs $ORGGRID_APP from the checkout. Releases only replace a release cluster."; fi
+  if [[ $mode == legacy ]]; then die "PM2 runs $PLANHR_APP from the checkout. Releases only replace a release cluster."; fi
   if [[ -z $original && $mode == cluster ]]; then die "Cluster is running without a verified release pointer."; fi
 }
 select_release() {
-  export ORGGRID_RELEASE_DIR=$1
-  export ORGGRID_RELEASE_ID=${1##*/}
-  export ORGGRID_WORKERS=$workers
-  ORGGRID_HEALTH_DIR=$(mktemp -d "$shared/health/$ORGGRID_RELEASE_ID.XXXXXX")
-  export ORGGRID_HEALTH_DIR
+  export PLANHR_RELEASE_DIR=$1
+  export PLANHR_RELEASE_ID=${1##*/}
+  export PLANHR_WORKERS=$workers
+  PLANHR_HEALTH_DIR=$(mktemp -d "$shared/health/$PLANHR_RELEASE_ID.XXXXXX")
+  export PLANHR_HEALTH_DIR
 }
 start_release() {
   select_release "$1" || return 1
-  local config=$1/$ORGGRID_ECOSYSTEM
-  pm2 startOrReload "$config" --only "$ORGGRID_APP" --update-env || return 1
+  local config=$1/$PLANHR_ECOSYSTEM
+  pm2 startOrReload "$config" --only "$PLANHR_APP" --update-env || return 1
   local count
-  count=$(node "$tools/verify.mjs" count "$ORGGRID_APP") || return 1
-  if [[ $count != "$workers" ]]; then pm2 scale "$ORGGRID_APP" "$workers" || return 1; fi
-  node "$tools/verify.mjs" ready "$ORGGRID_APP" "$1" "$launcher" "$ORGGRID_RELEASE_ID" "$workers" "$ORGGRID_HEALTH_DIR" "$ORGGRID_PORT" "$ORGGRID_PUBLIC_ORIGIN"
+  count=$(node "$tools/verify.mjs" count "$PLANHR_APP") || return 1
+  if [[ $count != "$workers" ]]; then pm2 scale "$PLANHR_APP" "$workers" || return 1; fi
+  node "$tools/verify.mjs" ready "$PLANHR_APP" "$1" "$launcher" "$PLANHR_RELEASE_ID" "$workers" "$PLANHR_HEALTH_DIR" "$PLANHR_PORT" "$PLANHR_PUBLIC_ORIGIN"
 }
 restore() {
   msg "Restoring the last verified app."
   if [[ -n $original ]]; then
     start_release "$original" || return 1
   else
-    if [[ $(pm_state) == cluster ]]; then pm2 delete "$ORGGRID_APP" || return 1; fi
+    if [[ $(pm_state) == cluster ]]; then pm2 delete "$PLANHR_APP" || return 1; fi
   fi
   point "$root/current" "$original" &&
     point "$root/previous" "$former_previous" &&
@@ -116,7 +116,7 @@ cleanup() {
   local failure=false path pid_paths active_now prior_now folder
   active_now=$(read_pointer "$root/current") || return 1
   prior_now=$(read_pointer "$root/previous") || return 1
-  pid_paths=$(node "$tools/verify.mjs" active "$ORGGRID_APP") || return 1
+  pid_paths=$(node "$tools/verify.mjs" active "$PLANHR_APP") || return 1
   local -a assets_in_use=()
   for path in "$releases"/*; do
     is_release "$path" || continue
@@ -178,18 +178,18 @@ activate() {
 # scripts/deploy/schema.ts from the release in the current folder, with this environment's settings (not exported,
 # so they stay out of the app's own environment). Called by deploy_release, whose schema_env it reads.
 schema_step() {
-  ORGGRID_SCHEMA_ENV=$schema_env ORGGRID_SCHEMA_BACKUPS="$shared/schema-backups" \
-    ORGGRID_SCHEMA_HOST_FILE="$shared/database-host" npx tsx scripts/deploy/schema.ts "$@" < /dev/null
+  PLANHR_SCHEMA_ENV=$schema_env PLANHR_SCHEMA_BACKUPS="$shared/schema-backups" \
+    PLANHR_SCHEMA_HOST_FILE="$shared/database-host" npx tsx scripts/deploy/schema.ts "$@" < /dev/null
 }
 
 # Builds commit $1 (from git, never the folder's working files) and swaps it in. Does nothing when it is already live.
 deploy_release() {
   local commit=$1 live="" available schema_env schema_status=0
-  case $ORGGRID_APP in orggrid) schema_env=production ;; *) schema_env=staging ;; esac
+  case $PLANHR_APP in planhr) schema_env=production ;; *) schema_env=staging ;; esac
   prepare
   if [[ -n $original && -f $original/.commit ]]; then read -r live < "$original/.commit"; fi
   if [[ $live == "$commit" ]]; then
-    msg "$ORGGRID_APP already runs ${commit:0:7}. Nothing to deploy."
+    msg "$PLANHR_APP already runs ${commit:0:7}. Nothing to deploy."
     return 0
   fi
   begin
@@ -199,7 +199,7 @@ deploy_release() {
   [[ ${#builds[@]} -lt 5 ]] || die "Five build directories are still in use or need operator review."
   available=$(df -Pk "$releases" | awk 'NR == 2 { print $4 }')
   [[ $available =~ ^[0-9]+$ && $available -ge 3145728 ]] || die "Need at least 3 GiB free on the release filesystem."
-  msg "$ORGGRID_APP: building $commit."
+  msg "$PLANHR_APP: building $commit."
   candidate=$(mktemp -d "$releases/$(date -u +%Y%m%d%H%M%S)-$commit-XXXXXX")
   chmod 755 -- "$candidate"
   git -C "$repo" archive "$commit" | tar -x -C "$candidate"
@@ -216,8 +216,8 @@ deploy_release() {
       die "The $schema_env database needs a person before this commit can go out (see the [schema] lines above). Nothing changed. A rename is the usual cause: add the new column, copy the data, and remove the old one in a later commit; or back up the database, run npm run db:push against it, then deploy again."
     fi
     [[ $schema_status == 0 ]] || die "The schema step failed; nothing was changed in the live app."
-    export ORGGRID_RELEASE_ID="${candidate##*/}"
-    export NEXT_DEPLOYMENT_ID="$ORGGRID_RELEASE_ID"
+    export PLANHR_RELEASE_ID="${candidate##*/}"
+    export NEXT_DEPLOYMENT_ID="$PLANHR_RELEASE_ID"
     export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
     read -r NEXT_SERVER_ACTIONS_ENCRYPTION_KEY < "$shared/action-key"
     npm run build
@@ -230,7 +230,7 @@ deploy_release() {
   # Every worker now runs the new code, so what only the old code used can go (after another backup). The new
   # release is live whatever happens here: a failure leaves the old tables or columns for the next deploy.
   schema_status=0
-  (cd -- "$candidate" && ORGGRID_SCHEMA_DROPPED_FILE="$candidate/.schema-dropped" schema_step --phase=after) ||
+  (cd -- "$candidate" && PLANHR_SCHEMA_DROPPED_FILE="$candidate/.schema-dropped" schema_step --phase=after) ||
     schema_status=$?
   if [[ $schema_status != 0 ]]; then
     msg "WARNING: the new release is live, but removing what the code no longer uses failed (see the [schema] lines above). The next deploy tries again."

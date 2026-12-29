@@ -4,10 +4,10 @@ import * as schema from "./schema";
 
 // One connection pool per process. In development the module re-evaluates on every edit, so the pool is kept on
 // globalThis instead of leaking a new set of connections each time.
-const globalForDb = globalThis as unknown as { orggridPoolV1?: Pool };
+const globalForDb = globalThis as unknown as { planhrPoolV1?: Pool };
 
 const pool =
-  globalForDb.orggridPoolV1 ??
+  globalForDb.planhrPoolV1 ??
   new Pool({
     connectionString: process.env.DATABASE_URL,
     max: 10,
@@ -18,7 +18,7 @@ const pool =
     query_timeout: 20_000,
   });
 
-if (process.env.NODE_ENV !== "production") globalForDb.orggridPoolV1 = pool;
+if (process.env.NODE_ENV !== "production") globalForDb.planhrPoolV1 = pool;
 
 export const db = drizzle(pool, { schema });
 

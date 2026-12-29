@@ -123,7 +123,7 @@ const PAGE_HELPERS = `
 export async function openBrowser({ role = "public", width = 390, height = 844, dark = false, baseUrl = DEFAULT_BASE_URL, db = "local", org = null, tour = false } = {}) {
   const isMobile = width < 900;
   const port = 9400 + Math.floor(Math.random() * 500);
-  const profile = path.join(os.tmpdir(), `orggrid-test-profile-${port}`);
+  const profile = path.join(os.tmpdir(), `planhr-test-profile-${port}`);
   const chrome = spawn(
     findChrome(),
     [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", ...(process.env.CI === "true" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"],
