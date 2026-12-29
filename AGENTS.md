@@ -1,6 +1,6 @@
 # orgGrid
 
-Blue Peak's staffing and delivery app (the Intellibus capstone): who works here and what they can do, who is on which
+Bluepeak's staffing and delivery app (the Intellibus capstone): who works here and what they can do, who is on which
 client project and until when, and whether each project's SOW is being delivered on time. Built on the structure of
 Trackwise, its reference project.
 
@@ -18,8 +18,9 @@ Trackwise, its reference project.
 - **Staffing**: a manager searches by skills and availability (Find people), requests a person for their project;
   HR approves (which books them, and declines that person's other requests that no longer fit) or declines. HR
   can also book directly and change or end a booking.
-- **Weekly plan**: everyone on projects, week by week: Free, On track, At risk, Overdue (always with a text label),
-  filtered by project, manager and skill. **Reports**: each person's track record (on time, late, average days late,
+- **Weekly plan**: one week at a time with arrows to the others (`?week=`), and the full plan (`?view=full`) with six
+  side by side: Free, On track, At risk, Overdue (always with a text label), filtered by project, manager and skill.
+  Home shows the same week. A number or status on top opens the people behind it. **Reports**: each person's track record (on time, late, average days late,
   CSV), projects at a glance; staff see their own record only.
 - **History**: every change is in `audit_log` (append-only), with the reason a due date moved (required once a
   date is set: `actions/delivery.ts` `dueChangeReason`). Closing writes the closure snapshot (`closed_at`,
@@ -29,6 +30,19 @@ Roles (`lib/permissions.ts`, pure and unit-tested): **admin** (everything, users
 **hr** (clients, projects, SOWs, staffing), **manager** (their own projects: plan, request people), **staff** (their
 projects and tasks, their own skills and record).
 
+## The look
+
+- Bluepeak's brand guidelines are in `app/globals.css` and only there: colours, fonts and text sizes. Tailwind's own
+  colours, sizes and weights are switched off, so `bg-red-500`, `text-lg` or `font-bold` do nothing; add a name there
+  if one is missing. Emails can't read it (`lib/mail/templates.ts` repeats the values).
+- Build screens from `components/ui.tsx` (`PageHeader` with crumbs, `Section`, `Facts`, `StatList`, `FilterBar`,
+  `Views`, `LinkIf`), `components/dialog.tsx` (every add and edit form opens in one) and `components/action-form.tsx`
+  (`Field`, `FormButtons`). A wide table gets `table-stack` and `data-label` on its cells, which makes it cards on a phone.
+- On screen a client is a "client", never an "organization". Link to a project or task only where the viewer may open it:
+  `openableProjects(viewer)` with `LinkIf`.
+- The first-time walkthrough is `lib/tour.ts` (the words, one step per menu item) and `components/tour.tsx`. It opens
+  once per person and browser (localStorage); `scripts/test-browser.mjs` turns it off unless `--tour` is given.
+
 ## Conventions (as in Trackwise)
 
 - Next.js 16.4.1 (`cacheComponents` off), React 19, Better Auth, Drizzle on Postgres, Tailwind 4, zod 4.
@@ -36,9 +50,9 @@ projects and tasks, their own skills and record).
   `actions/`: zod parse → `requireViewer`/`requireAllowed` → permission → transaction → `record()` in the audit log →
   `ActionResult` (`lib/forms.ts` `formAction`). Forms use `components/action-form.tsx`, which submits by hand so
   React 19 does not clear the fields after each save.
-- Days are `YYYY-MM-DD` strings in Blue Peak's time zone (America/Jamaica, `lib/dates.ts`).
+- Days are `YYYY-MM-DD` strings in Bluepeak's time zone (America/Jamaica, `lib/dates.ts`).
 - Schema in `db/schema.ts`, no migrations folder. Locally `npm run db:local` (an embedded Postgres on 5546) and
-  `npm run db:push`; `npm run db:seed` fills it with Blue Peak demo data (refuses when a real person exists).
+  `npm run db:push`; `npm run db:seed` fills it with Bluepeak demo data (refuses when a real person exists).
   On the server, deploys apply the schema themselves (docs/DEPLOY.md): **additions go in by themselves, removals go
   after the switch by themselves, a rename stops the deploy** for a person to plan.
 - Checks before calling anything done: `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and

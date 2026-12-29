@@ -22,9 +22,9 @@ function AccountOptions() {
 
 export function DemoSignInCard({ to }: { to: string }) {
   return (
-    <div className="mt-6 card card-pad">
+    <div className="mt-6 card p-5">
       <h2 className="h2">Try it as a test account</h2>
-      <p className="mb-3 text-sm text-muted">Made-up people on practice data, one per role. Pick one and you&apos;re in. To be two people at once, use a second browser profile.</p>
+      <p className="mt-1 mb-4 text-sm text-muted">Made-up people on practice data, one per role. Pick one and you&apos;re in. To be two people at once, use a second browser profile.</p>
       <form action={signInAsTestAccount} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="to" value={to} />
         <label className="min-w-56 grow">

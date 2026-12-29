@@ -13,7 +13,7 @@ export function overlaps(a: Range, b: Range): boolean {
   return !aEndsBeforeB && !bEndsBeforeA;
 }
 
-export type Booking = Range & { projectId: string; projectName: string };
+export type Booking = Range & { projectId: string; projectName: string; organizationName?: string };
 
 /**
  * Whether `role` can take on `wanted` given the bookings they already have. Returns the bookings in the way when

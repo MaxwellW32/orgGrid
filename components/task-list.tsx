@@ -1,43 +1,28 @@
-import Link from "next/link";
-import { Due, Empty, TaskStatusBadge } from "@/components/ui";
+import { Due, Empty, LinkIf, TaskStatusBadge } from "@/components/ui";
 import type { Day } from "@/lib/dates";
 import type { TaskRow } from "@/lib/dal/delivery";
 
-export function TaskList({ tasks, today, showProject = false, showAssignee = false }: { tasks: TaskRow[]; today: Day; showProject?: boolean; showAssignee?: boolean }) {
-  if (tasks.length === 0) return <Empty>No tasks.</Empty>;
+export function TaskList({ tasks, today, canOpen, empty = "No open tasks." }: { tasks: TaskRow[]; today: Day; canOpen: (projectId: string) => boolean; empty?: string }) {
+  if (tasks.length === 0) return <Empty>{empty}</Empty>;
   return (
-    <div className="overflow-x-auto">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Task</th>
-            {showProject ? <th>Project · deliverable</th> : <th>Deliverable</th>}
-            {showAssignee ? <th>Assignee</th> : null}
-            <th>Due</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tasks.map((t) => (
-            <tr key={t.id}>
-              <td>
-                <Link className="link" href={`/tasks/${t.id}`}>
-                  {t.title}
-                </Link>
-                {t.steps ? <div className="text-xs text-muted">{t.stepsDone}/{t.steps} steps</div> : null}
-              </td>
-              <td className="text-muted">{showProject ? `${t.projectName} · ${t.deliverableTitle}` : t.deliverableTitle}</td>
-              {showAssignee ? <td>{t.assigneeName ?? <span className="text-muted">Unassigned</span>}</td> : null}
-              <td>
-                <Due date={t.dueDate} closed={t.status === "done"} today={today} />
-              </td>
-              <td>
-                <TaskStatusBadge status={t.status} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-line">
+      {tasks.map((t) => (
+        <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3">
+          <div className="min-w-0">
+            <LinkIf ok={canOpen(t.projectId)} href={`/tasks/${t.id}`}>
+              {t.title}
+            </LinkIf>
+            <div className="text-sm text-muted">
+              {t.projectName} · {t.deliverableTitle}
+              {t.steps ? ` · ${t.stepsDone} of ${t.steps} steps` : ""}
+            </div>
+          </div>
+          <div className="flex items-center gap-3 text-sm">
+            <Due date={t.dueDate} closed={t.status === "done"} today={today} />
+            <TaskStatusBadge status={t.status} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

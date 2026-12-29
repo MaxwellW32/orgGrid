@@ -7,7 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const BUSINESS_TIME_ZONE = "America/Jamaica";
 
-/** Today in the business's time zone (Blue Peak is in Jamaica). */
+/** Today in the business's time zone (Bluepeak is in Jamaica). */
 export function today(now: Date = new Date()): Day {
   return new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
@@ -59,6 +59,11 @@ export function formatDay(d: Day | null | undefined, withYear = false): string {
 
 export function formatWeek(start: Day): string {
   return new Date(toUtc(start)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** "28 Dec – 3 Jan": the days of the week that starts on `start`. */
+export function formatWeekRange(start: Day): string {
+  return `${formatWeek(start)} – ${formatWeek(addDays(start, 6))}`;
 }
 
 export function formatMoment(moment: Date | string | null | undefined): string {

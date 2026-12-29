@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Board } from "@/components/board";
-import { PageHeader } from "@/components/ui";
+import { FilterBar, Options, PageHeader } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
 import { today } from "@/lib/dates";
 import { tasksOfProject } from "@/lib/dal/delivery";
@@ -23,21 +23,22 @@ export default async function ProjectBoardPage({ params, searchParams }: { param
   const tasks = person ? all.filter((t) => t.assigneeId === person) : all;
   return (
     <>
-      <PageHeader back={{ href: `/projects/${id}`, label: project.name }} title="Task board" subtitle={`${project.organizationName} · ${project.name}`} />
-      <form className="mb-4 flex flex-wrap items-end gap-2">
-        <label>
+      <PageHeader
+        crumbs={[
+          { href: `/organizations/${project.organizationId}`, label: project.organizationName },
+          { href: `/projects/${id}`, label: project.name },
+        ]}
+        title="Task board"
+        subtitle={`Every task on ${project.name}, by status.`}
+      />
+      <FilterBar clearHref={person ? `/projects/${id}/board` : null}>
+        <label className="col-span-2">
           <span className="label">Person</span>
           <select className="input" name="person" defaultValue={person ?? ""}>
-            <option value="">Everyone</option>
-            {people.map(([pid, name]) => (
-              <option key={pid} value={pid}>
-                {name}
-              </option>
-            ))}
+            <Options items={people.map(([pid, name]) => ({ id: pid, name }))} empty="Everyone" />
           </select>
         </label>
-        <button className="btn">Show</button>
-      </form>
+      </FilterBar>
       <Board tasks={tasks} today={today()} canMove={(t) => canWorkOnTask(viewer, access, t)} />
     </>
   );
