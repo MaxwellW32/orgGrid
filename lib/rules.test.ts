@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { bookedUntil, capacityCheck, freeFrom, overlaps, type Booking } from "@/lib/capacity";
 import { addDays, dayOf, weekStart } from "@/lib/dates";
 import { closedTiming, daysLate, isOverdue, statusChange, trackRecord, weekState } from "@/lib/delivery";
-import { demoLoginEnabled } from "@/lib/test-mode";
+import { senderFor } from "@/lib/mail/config";
+import { demoLoginEnabled, isTestEmail, personaEmails } from "@/lib/test-mode";
 import { canPlanProject, canRequestStaff, canSearchSkills, canViewProject, canWithdrawRequest, canWorkOnTask, navFor, type Viewer } from "@/lib/permissions";
 
 const booking = (projectId: string, start: string, end: string | null): Booking => ({ projectId, projectName: projectId, start, end });
@@ -136,6 +137,18 @@ describe("permissions", () => {
     expect(hrefs).not.toContain("/plan");
     expect(hrefs).not.toContain("/requests");
     expect(navFor(viewer("admin")).map((i) => i.href)).toContain("/admin");
+  });
+});
+
+describe("the app's name", () => {
+  it("is who every email comes from, whatever name EMAIL_FROM carries", () => {
+    expect(senderFor("Old name <info@example.com>", undefined)).toBe("PlanHR <info@example.com>");
+    expect(senderFor("info@example.com", "other@example.com")).toBe("PlanHR <info@example.com>");
+    expect(senderFor(undefined, "account@example.com")).toBe("PlanHR <account@example.com>");
+  });
+  it("test accounts seeded before the rename still count as test accounts", () => {
+    for (const email of personaEmails("admin")) expect(isTestEmail(email)).toBe(true);
+    expect(isTestEmail("lorna@planhr.test.example.com")).toBe(false);
   });
 });
 

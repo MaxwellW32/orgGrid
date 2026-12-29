@@ -38,7 +38,7 @@ case "${words[0]:-}:${#words[@]}" in
     cd /var/www/orgGrid && exec bash deploy.sh status
     ;;
   *)
-    echo "[deploy] This key only deploys orgGrid: deploy <production|staging> <commit>, rollback <environment> [release], status." >&2
+    echo "[deploy] This key only deploys PlanHR: deploy <production|staging> <commit>, rollback <environment> [release], status." >&2
     exit 2
     ;;
 esac

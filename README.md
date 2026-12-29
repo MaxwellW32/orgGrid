@@ -1,4 +1,4 @@
-# orgGrid
+# PlanHR
 
 Staffing and delivery for Bluepeak: people and skills, who is on which client project, and whether each SOW is
 delivered on time. See AGENTS.md for what it does and how it is built, and docs/DEPLOY.md for the servers.

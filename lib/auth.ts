@@ -6,6 +6,7 @@ import { magicLink } from "better-auth/plugins";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, rateLimit, sessions, users, verifications } from "@/db/schema";
+import { APP_NAME } from "@/lib/constants";
 import { log } from "@/lib/log";
 import { sendMail } from "@/lib/mail";
 import { magicLinkEmail } from "@/lib/mail/templates";
@@ -18,7 +19,7 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 export const googleEnabled = Boolean(googleClientId && googleClientSecret);
 
-export const NOT_INVITED = "That email isn't set up in PlanHR yet. Ask an admin to add you.";
+export const NOT_INVITED = `That email isn't set up in ${APP_NAME} yet. Ask an admin to add you.`;
 
 export function adminEmails(): string[] {
   return (process.env.ADMIN_EMAILS ?? "")
