@@ -16,7 +16,7 @@ export function magicLinkEmail({ to, url }: { to: string; url: string }): MailMe
     text: `Sign in to ${APP_NAME}:\n${url}\n\nThe link works once and expires in an hour. If you didn't ask for it, ignore this email.`,
     html: `
   <div style="background:#f6f7f9;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
-    <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e2e5ea;border-radius:8px;padding:28px;">
+    <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #D8DDEC;border-radius:8px;padding:28px;">
       <p style="margin:0 0 16px;font-size:16px;font-weight:700;color:${BRAND};">${APP_NAME}</p>
       <h1 style="margin:0 0 12px;font-size:20px;color:#1d2330;">Sign in to ${APP_NAME}</h1>
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 8px;"><tr>

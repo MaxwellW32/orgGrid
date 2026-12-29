@@ -39,7 +39,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
           <legend className="label">Skills (they must have all of them)</legend>
           <div className="mt-1 flex flex-wrap gap-2">
             {skills.map((s) => (
-              <label key={s.id} className={`cursor-pointer rounded-full border px-3 py-1 text-sm has-checked:border-brand has-checked:bg-brand-soft has-checked:font-semibold has-checked:text-brand ${chosen.has(s.id) ? "" : "border-line"}`}>
+              <label key={s.id} className={`cursor-pointer rounded-full border px-3 py-1 text-sm has-checked:border-[#0A1033] has-checked:bg-brand-soft has-checked:font-semibold has-checked:text-brand ${chosen.has(s.id) ? "" : "border-line"}`}>
                 <input type="checkbox" name="skill" value={s.id} defaultChecked={chosen.has(s.id)} className="sr-only" />
                 {s.name}
               </label>

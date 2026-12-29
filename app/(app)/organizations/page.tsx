@@ -13,7 +13,7 @@ export default async function OrganizationsPage() {
   const orgs = await listOrganizations();
   return (
     <>
-      <PageHeader title="Organizations" subtitle="The clients Blue Peak works for. HR and admins add them and their projects." />
+      <PageHeader title="Organizations" subtitle="The clients PlanHR works for. HR and admins add them and their projects." />
       {canManageClients(viewer) ? (
         <div className="mb-5">
           <NewOrganizationForm />

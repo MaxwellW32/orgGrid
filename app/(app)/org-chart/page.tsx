@@ -16,7 +16,7 @@ export default async function OrgChartPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title="Org chart"
-        subtitle={reporting ? "Who reports to whom inside Blue Peak." : "Every client organization, its projects, their managers and teams."}
+        subtitle={reporting ? "Who reports to whom inside PlanHR." : "Every client organization, its projects, their managers and teams."}
         actions={
           <div className="flex gap-1 rounded-md border border-line bg-surface p-0.5">
             <Link className={`btn btn-sm border-0 ${reporting ? "" : "btn-primary"}`} href="/org-chart">
@@ -53,7 +53,7 @@ async function ByClient() {
                 return (
                   <div key={p.id} className="rounded-md border border-line p-3">
                     <div className="text-sm font-bold">{p.name}</div>
-                    <div className="mt-2 border-l-2 border-brand pl-3">
+                    <div className="mt-2 border-l-2 border-[#0A1033] pl-3">
                       <div className="text-sm">
                         <span className="badge badge-brand">Manager</span>{" "}
                         {p.managerId ? (
