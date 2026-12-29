@@ -326,6 +326,25 @@ export const tasks = pgTable(
   ],
 );
 
+/**
+ * The checklist subtasks replaced; nothing reads it any more. Kept for one release, so older branches working on the
+ * shared staging database and a rollback still find it. Remove it once subtasks are in production.
+ */
+export const taskSteps = pgTable(
+  "task_steps",
+  {
+    id: id(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    done: boolean("done").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("task_steps_task_idx").on(t.taskId)],
+);
+
 export const comments = pgTable(
   "comments",
   {
