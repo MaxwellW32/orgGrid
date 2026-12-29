@@ -64,18 +64,41 @@ export function canWithdrawRequest(v: Viewer, request: { requestedById: string |
 }
 
 export type NavItem = { href: string; label: string };
+export type NavGroup = { label: string | null; items: NavItem[] };
 
-/** The navigation each role gets, in order. Home is role-specific (app/(app)/home). */
-export function navFor(v: Viewer): NavItem[] {
-  const items: NavItem[] = [{ href: "/home", label: "Home" }];
-  items.push({ href: "/my-tasks", label: "My tasks" });
-  if (v.role !== "staff") items.push({ href: "/plan", label: "Weekly plan" });
-  items.push({ href: "/people", label: "People" });
-  if (canSearchSkills(v)) items.push({ href: "/find", label: "Find people" });
-  items.push({ href: "/org-chart", label: "Org chart" });
-  items.push({ href: "/organizations", label: "Organizations" });
-  if (v.role !== "staff") items.push({ href: "/requests", label: "Requests" });
-  items.push({ href: v.role === "staff" ? `/reports/people/${v.userId}` : "/reports", label: v.role === "staff" ? "My record" : "Reports" });
-  if (canAdminister(v)) items.push({ href: "/admin", label: "Admin" });
-  return items;
+/** The navigation each role gets, in order and in groups. Home is role-specific (app/(app)/home). */
+export function navGroups(v: Viewer): NavGroup[] {
+  const staff = v.role === "staff";
+  const books = isHrOrAdmin(v);
+  const only = (show: boolean, item: NavItem) => (show ? [item] : []);
+  return [
+    {
+      label: null,
+      items: [
+        { href: "/home", label: "Home" },
+        // HR and admins are never booked on projects, so no task is ever theirs.
+        ...only(!books, { href: "/my-tasks", label: "My tasks" }),
+        ...only(!staff, { href: "/plan", label: "Weekly plan" }),
+        ...only(!staff, { href: "/requests", label: "Requests" }),
+      ],
+    },
+    { label: "Clients", items: [{ href: "/organizations", label: "Clients and projects" }] },
+    {
+      label: "People",
+      items: [
+        { href: "/people", label: "People" },
+        ...only(canSearchSkills(v), { href: "/find", label: "Find people" }),
+        { href: "/org-chart", label: "Org chart" },
+      ],
+    },
+    {
+      label: staff ? "You" : "Results",
+      items: [
+        staff ? { href: `/reports/people/${v.userId}`, label: "My record" } : { href: "/reports", label: "Reports" },
+        ...only(canAdminister(v), { href: "/admin", label: "Admin" }),
+      ],
+    },
+  ];
 }
+
+export const navFor = (v: Viewer): NavItem[] => navGroups(v).flatMap((group) => group.items);

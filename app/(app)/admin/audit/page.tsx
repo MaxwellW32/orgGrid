@@ -1,24 +1,34 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History } from "@/components/history";
-import { Options, PageHeader, Section } from "@/components/ui";
+import { FilterBar, Options, PageHeader, Section } from "@/components/ui";
 import { isDay } from "@/lib/dates";
 import { auditSearch } from "@/lib/dal/audit";
 import { peopleOptions } from "@/lib/dal/people";
 import { canAdminister } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Audit log" };
+export const metadata: Metadata = { title: "Change history" };
 
-const TYPES = ["organization", "project", "sow", "assignment", "request", "deliverable", "task", "user", "skill"];
+/** What an audit row is about, in the words the screens use. */
+const TYPES: Record<string, string> = {
+  organization: "Clients",
+  project: "Projects",
+  sow: "Statements of work",
+  assignment: "Bookings",
+  request: "Requests",
+  deliverable: "Deliverables",
+  task: "Tasks",
+  user: "People",
+  skill: "Skills",
+};
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const viewer = await requireViewer();
   if (!canAdminister(viewer)) notFound();
   const params = await searchParams;
   const filters = {
-    entityType: TYPES.includes(params.type ?? "") ? params.type : undefined,
+    entityType: Object.hasOwn(TYPES, params.type ?? "") ? params.type : undefined,
     actorId: params.actor || undefined,
     from: isDay(params.from) ? params.from : undefined,
     to: isDay(params.to) ? params.to : undefined,
@@ -27,21 +37,20 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const [rows, people] = await Promise.all([auditSearch(filters), peopleOptions()]);
   return (
     <>
-      <PageHeader back={{ href: "/admin", label: "Admin" }} title="Audit log" subtitle="Every change anyone made: who, what, when, and before → after. Nothing here can be edited or deleted." />
-      <form className="mb-4 flex flex-wrap items-end gap-2">
-        <label className="min-w-48">
+      <PageHeader
+        crumbs={[{ href: "/admin", label: "Admin" }]}
+        title="Change history"
+        subtitle="Every change anyone made: who, what and when. Nothing here can be edited or deleted."
+      />
+      <FilterBar clearHref={Object.values(filters).some(Boolean) ? "/admin/audit" : null}>
+        <label className="col-span-2">
           <span className="label">Contains</span>
-          <input className="input" name="q" defaultValue={filters.text ?? ""} />
+          <input className="input" type="search" name="q" defaultValue={filters.text ?? ""} />
         </label>
         <label>
-          <span className="label">Kind</span>
+          <span className="label">About</span>
           <select className="input" name="type" defaultValue={filters.entityType ?? ""}>
-            <option value="">Everything</option>
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
+            <Options items={Object.entries(TYPES).map(([id, name]) => ({ id, name }))} empty="Everything" />
           </select>
         </label>
         <label>
@@ -58,13 +67,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <span className="label">To</span>
           <input className="input" type="date" name="to" defaultValue={filters.to ?? ""} />
         </label>
-        <button className="btn btn-primary">Filter</button>
-        <Link className="btn" href="/admin/audit">
-          Clear
-        </Link>
-      </form>
-      <Section title={`${rows.length} changes${rows.length === 300 ? " (the newest 300)" : ""}`}>
-        <History rows={rows} showEntity />
+      </FilterBar>
+      <Section title={rows.length === 300 ? "The newest 300 changes" : `${rows.length} ${rows.length === 1 ? "change" : "changes"}`}>
+        <History rows={rows} />
       </Section>
     </>
   );

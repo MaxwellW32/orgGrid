@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NewPersonForm } from "@/components/client-forms";
-import { PageHeader, Section } from "@/components/ui";
+import { FilterBar, PageHeader, Section } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/constants";
 import { listPeople, peopleOptions } from "@/lib/dal/people";
 import { canAdminister } from "@/lib/permissions";
@@ -10,59 +10,64 @@ import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Admin" };
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const viewer = await requireViewer();
   if (!canAdminister(viewer)) notFound();
-  const [people, options] = await Promise.all([listPeople({ includeInactive: true }), peopleOptions()]);
+  const q = (await searchParams).q?.trim() || undefined;
+  const [people, options] = await Promise.all([listPeople({ includeInactive: true, q }), peopleOptions()]);
+  const left = people.filter((p) => !p.active).length;
   return (
     <>
       <PageHeader
         title="Admin"
-        subtitle="Logins, roles and reporting lines. A person signs in with Google or an email link at the address you give them."
+        subtitle="Who can sign in, and what they can do. People use Google or an email link at the address you give them."
         actions={
           <>
             <Link className="btn" href="/admin/skills">
-              Skills catalogue
+              Skills list
             </Link>
             <Link className="btn" href="/admin/audit">
-              Audit log
+              Change history
             </Link>
+            <NewPersonForm people={options} />
           </>
         }
       />
-      <div className="mb-5">
-        <NewPersonForm people={options} />
-      </div>
-      <Section title={`${people.filter((p) => p.active).length} active · ${people.filter((p) => !p.active).length} left`}>
-        <div className="overflow-x-auto">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Reports to</th>
-                <th>Status</th>
+      <FilterBar clearHref={q ? "/admin" : null}>
+        <label className="col-span-2 sm:min-w-64">
+          <span className="label">Search</span>
+          <input className="input" type="search" name="q" defaultValue={q ?? ""} placeholder="Name, title, email, place" />
+        </label>
+      </FilterBar>
+      <Section title={`${people.length - left} ${people.length - left === 1 ? "person" : "people"}${left ? `, ${left} left the company` : ""}`}>
+        <table className="table table-stack">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Reports to</th>
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <Link className="link" href={`/people/${p.id}`}>
+                    {p.name}
+                  </Link>{" "}
+                  {p.active ? null : <span className="badge badge-muted">Left</span>}
+                  <div className="text-xs text-muted">{p.title}</div>
+                </td>
+                <td data-label="Email" className="break-all">
+                  {p.email}
+                </td>
+                <td data-label="Role">{ROLE_LABEL[p.role]}</td>
+                <td data-label="Reports to">{p.reportsToName ?? "—"}</td>
               </tr>
-            </thead>
-            <tbody>
-              {people.map((p) => (
-                <tr key={p.id} className={p.active ? "" : "opacity-60"}>
-                  <td>
-                    <Link className="link" href={`/people/${p.id}`}>
-                      {p.name}
-                    </Link>
-                    <div className="text-xs text-muted">{p.title}</div>
-                  </td>
-                  <td>{p.email}</td>
-                  <td>{ROLE_LABEL[p.role]}</td>
-                  <td>{p.reportsToName ?? "—"}</td>
-                  <td>{p.active ? <span className="badge badge-ok">Active</span> : <span className="badge badge-muted">Left</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </Section>
     </>
   );

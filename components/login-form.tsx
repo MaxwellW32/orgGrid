@@ -35,7 +35,7 @@ export function LoginForm({ google, callbackUrl }: { google: boolean; callbackUr
         <>
           <button
             type="button"
-            className="btn w-full py-2"
+            className="btn w-full"
             onClick={() => authClient.signIn.social({ provider: "google", callbackURL: callbackUrl, errorCallbackURL: "/login" })}
           >
             Continue with Google
@@ -45,7 +45,7 @@ export function LoginForm({ google, callbackUrl }: { google: boolean; callbackUr
           </div>
         </>
       ) : null}
-      <form onSubmit={sendLink} className="space-y-3">
+      <form onSubmit={sendLink} className="space-y-4">
         <label className="block">
           <span className="label">Work email</span>
           <input className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@bluepeak.com" />
@@ -55,7 +55,7 @@ export function LoginForm({ google, callbackUrl }: { google: boolean; callbackUr
             {state.message}
           </p>
         ) : null}
-        <button type="submit" className="btn btn-primary w-full py-2" disabled={state.kind === "sending"}>
+        <button type="submit" className="btn btn-primary w-full" disabled={state.kind === "sending"}>
           {state.kind === "sending" ? "Sending…" : "Email me a sign-in link"}
         </button>
       </form>

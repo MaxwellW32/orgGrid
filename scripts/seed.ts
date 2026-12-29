@@ -1,5 +1,5 @@
 /**
- * Demo data: Blue Peak with about 60 people, 12 running projects across 8 client organizations, and the story from
+ * Demo data: Bluepeak with about 60 people, 12 running projects across 8 client organizations, and the story from
  * the intake call (Telmid, Tommy, John Brown). Every account is an @orggrid.test address, so nobody gets email.
  *
  *   npm run db:seed            (refuses when the database has any real person in it)
@@ -278,7 +278,7 @@ async function main() {
   const counts = await db.execute<{ people: number; projects: number; tasks: number }>(
     sql`select (select count(*)::int from users) as people, (select count(*)::int from projects) as projects, (select count(*)::int from tasks) as tasks`,
   );
-  console.log(`Seeded Blue Peak: ${counts.rows[0]?.people} people, ${counts.rows[0]?.projects} projects, ${counts.rows[0]?.tasks} tasks.`);
+  console.log(`Seeded Bluepeak: ${counts.rows[0]?.people} people, ${counts.rows[0]?.projects} projects, ${counts.rows[0]?.tasks} tasks.`);
   console.log("Personas (dev only): /api/test-login?as=<admin|hr|manager|manager2|staff|booked>&secret=<TEST_MODE_SECRET>");
   process.exit(0);
 }

@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { ROLES } from "@/lib/constants";
+import { navFor, type Viewer } from "@/lib/permissions";
+import { tourFor } from "@/lib/tour";
+
+const viewer = (role: Viewer["role"]) => ({ userId: "u1", name: "Test Person", email: "test@orggrid.test", role }) as Viewer;
+
+describe("first-time walkthrough", () => {
+  it("starts at Home and only points at things in that role's menu", () => {
+    for (const role of ROLES) {
+      const steps = tourFor(viewer(role));
+      const menu = navFor(viewer(role)).map((item) => item.href);
+      expect(steps[0]!.href).toBe("/home");
+      expect(steps.length).toBeGreaterThan(3);
+      for (const step of steps) expect(menu).toContain(step.href);
+    }
+  });
+
+  it("offers staff their own record, and only admins the admin screen", () => {
+    expect(tourFor(viewer("staff")).map((s) => s.href)).toContain("/reports/people/u1");
+    for (const role of ROLES) expect(tourFor(viewer(role)).some((s) => s.href === "/admin")).toBe(role === "admin");
+  });
+});
+
+describe("menu", () => {
+  it("has My tasks only for people who can be given tasks", () => {
+    for (const role of ROLES) expect(navFor(viewer(role)).some((i) => i.href === "/my-tasks")).toBe(role === "staff" || role === "manager");
+  });
+});

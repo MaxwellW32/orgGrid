@@ -1,113 +1,108 @@
 @import "tailwindcss";
 
 /*
- * Blue Peak's brand guidelines (colours, fonts) are on their way from the client. Until then these are placeholders:
- * swap the values here and every screen follows. Light theme only (the client: no dark mode).
+ * Bluepeak's brand (Bluepeak - Brand Guidelines.pdf). This is the only place a colour, font or text size is set:
+ * screens use the names (bg-brand, text-muted, text-sm). Tailwind's own colours and sizes are switched off, so
+ * nothing outside the guide can slip in. Emails can't read this file: keep lib/mail/templates.ts in step.
+ * Light theme only (the client: no dark mode).
  */
-:root {
-  --brand: #1D3DF0;
-  --brand-strong: #1D3DF0;
-  --brand-soft: #e7f0f9;
-  --brand-ink: #ffffff;
-  --page: #f6f7f9;
-  --surface: #ffffff;
-  --border: #D8DDEC;
-  --text: #1d2330;
-  --muted: #5A6280;
-  --ok: #1f7a4d;
-  --ok-soft: #e5f4ec;
-  --warn: #9a5800;
-  --warn-soft: #fdf1dd;
-  --danger: #b42318;
-  --danger-soft: #fdeceb;
-  --free: #4b5bb7;
-  --free-soft: #eceefb;
-  --font-sans: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-surface: #ffffff; /* White: cards, tables and forms */
+  --color-page: #f7f8fc; /* Snow: most of every page */
+  --color-ink: #0a1033; /* Night: text */
+  --color-muted: #5a6280; /* Slate: labels and secondary text */
+  --color-line: #d8ddec; /* Line: borders and table lines */
+  --color-brand: #1d3df0; /* Bluepeak Blue: main button, links */
+  --color-brand-strong: #1429b0; /* Dusk: the main button when hovered or pressed */
+  --color-brand-soft: #eaefff; /* Ice: selected rows and highlights */
+  --color-glacier: #c9d7ff; /* Glacier: backgrounds and quiet areas */
+  /* Alpenglow (#ff7d5c) is in the artwork only: once on a page or not at all. */
+
+  /* Status: only for how work is going, and always with the word. */
+  --color-ok: #0b6545;
+  --color-ok-soft: #ddf3e8;
+  --color-warn: #7a4a00;
+  --color-warn-soft: #ffefc9;
+  --color-danger: #a8152a;
+  --color-danger-soft: #ffe3e6;
+
+  /* Type on screen: small notes, table text, body, section heading, page title. Regular and SemiBold only. */
+  --text-*: initial;
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 15px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --text-xl--letter-spacing: -0.02em;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 38px;
+  --text-3xl--letter-spacing: -0.025em;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
 }
 
 @theme inline {
-  --color-brand: var(--brand);
-  --color-brand-strong: var(--brand-strong);
-  --color-brand-soft: var(--brand-soft);
-  --color-page: var(--page);
-  --color-surface: var(--surface);
-  --color-line: var(--border);
-  --color-ink: var(--text);
-  --color-muted: var(--muted);
-  --color-ok: var(--ok);
-  --color-ok-soft: var(--ok-soft);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-free: var(--free);
-  --color-free-soft: var(--free-soft);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-hanken-grotesk), Arial, sans-serif;
+  --font-heading: var(--font-geologica), Arial, sans-serif;
 }
 
-html {
-  color-scheme: light;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-.h1,
-.h2 {
-  font-family: var(--font-geologica), var(--font-sans);
-}
-
-p {
-  font-family: var(--font-hanken-grotesk), var(--font-sans);
-}
-
-body {
-  position: relative;
-  isolation: isolate;
-  background: var(--page);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-body::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: url("/mountain-background.svg") right bottom / auto 700px no-repeat;
-  content: "";
-  opacity: 0.5;
-  pointer-events: none;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  /* The page behind an open pop-up stays still. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+  body {
+    @apply bg-page font-sans text-base text-ink;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-semibold;
+  }
+  strong {
+    @apply font-semibold;
+  }
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  button,
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
 }
 
 @layer components {
-  a:hover,
-  button:hover,
-  [class*="hover:text"]:hover {
-    color: #1D3DF0;
-  }
-
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink whitespace-nowrap hover:bg-page disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 py-1.5 font-semibold whitespace-nowrap text-ink hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11;
   }
   .btn-primary {
-    @apply border-[#0A1033] bg-[#1D3DF0] text-white hover:border-[#0A1033] hover:bg-[#1429B0];
+    @apply border-brand bg-brand text-white hover:border-brand-strong hover:bg-brand-strong hover:text-white;
   }
   .btn-danger {
-    @apply border-[#0A1033] text-danger hover:bg-danger-soft;
+    @apply text-danger hover:border-danger hover:bg-danger-soft hover:text-danger;
   }
   .btn-sm {
-    @apply px-2 py-1 text-xs;
+    @apply px-3 py-1 text-sm;
   }
   .input {
-    @apply w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-muted focus:border-[#D8DDEC] focus:outline-2 focus:outline-[#D8DDEC]/25;
+    @apply w-full rounded-md border border-line bg-surface px-3 py-1.5 text-ink placeholder:text-muted focus:border-brand focus:outline-1 focus:outline-offset-0 focus:outline-brand pointer-coarse:min-h-11;
   }
   .label {
-    @apply mb-1 block text-xs font-semibold text-muted uppercase tracking-wide;
+    @apply mb-1 block font-semibold text-muted;
   }
   .card {
     @apply rounded-lg border border-line bg-surface;
@@ -115,43 +110,75 @@ body::before {
   .card-pad {
     @apply p-4;
   }
+
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
+    @apply inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
   }
   .badge-ok {
-    @apply border-[#0A1033] bg-[#DDF3E8] text-[#0B6545];
+    @apply bg-ok-soft text-ok;
   }
   .badge-warn {
-    @apply border-[#0A1033] bg-[#FFEFC9] text-[#7A4A00];
+    @apply bg-warn-soft text-warn;
   }
   .badge-danger {
-    @apply border-[#0A1033] bg-[#FFE3E6] text-[#A8152A];
-  }
-  .badge-free {
-    @apply border-[#0A1033] bg-free-soft text-free;
-  }
-  .badge-muted {
-    @apply border-line bg-page text-muted;
+    @apply bg-danger-soft text-danger;
   }
   .badge-brand {
-    @apply border-[#0A1033] bg-brand-soft text-brand;
+    @apply bg-brand-soft text-brand-strong;
   }
+  .badge-muted {
+    @apply bg-page text-muted;
+  }
+
   .table {
     @apply w-full border-collapse text-sm;
   }
   .table th {
-    @apply border-b border-line bg-page px-3 py-2 text-left text-xs font-semibold text-muted uppercase tracking-wide whitespace-nowrap;
+    @apply border-b border-line px-4 py-2 text-left align-bottom font-semibold text-muted;
   }
   .table td {
-    @apply border-b border-line px-3 py-2 align-top;
+    @apply border-b border-line px-4 py-3 align-top;
   }
+  .table tr:last-child td {
+    @apply border-b-0;
+  }
+  /* On a phone each row becomes a block: the first cell is its title, the others show their data-label. */
+  @media (width < 48rem) {
+    .table-stack thead {
+      @apply sr-only;
+    }
+    .table-stack tr {
+      @apply block border-b border-line px-4 py-3 last:border-b-0;
+    }
+    .table-stack td {
+      @apply flex justify-between gap-4 border-0 px-0 py-1 text-right;
+    }
+    .table-stack td:first-child {
+      @apply block text-left text-base;
+    }
+    .table-stack td[data-label]::before {
+      @apply shrink-0 text-muted;
+      content: attr(data-label);
+    }
+  }
+
   .link {
-    @apply font-semibold text-[#1429B0] hover:underline;
+    @apply font-semibold text-brand hover:text-brand-strong hover:underline;
   }
   .h1 {
-    @apply text-2xl font-bold tracking-tight;
+    @apply font-heading text-3xl font-semibold;
   }
   .h2 {
-    @apply text-base font-bold;
+    @apply font-heading text-xl font-semibold;
+  }
+
+  /* Home's artwork: the Bluepeak symbol as a poster, on light blue. */
+  .peak-backdrop {
+    @apply pointer-events-none fixed inset-0 -z-10 bg-brand-soft;
+  }
+  .peak-backdrop::after {
+    @apply absolute inset-0 opacity-50;
+    background: url("/mountain-background.svg") right bottom / auto min(700px, 45vw) no-repeat;
+    content: "";
   }
 }

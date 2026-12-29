@@ -3,6 +3,7 @@
 //
 // Usage: node scripts/test-browser.mjs <persona|public> [path] [--width=390] [--height=844] [--wait=3500] [--out=name] [--full] [--base=http://localhost:3020]
 //   personas: admin, hr, manager, manager2, staff, booked (lib/test-mode.ts) · public (nobody)
+//   --tour lets the first-time walkthrough open
 //   --dark emulates prefers-color-scheme: dark (the app follows the system theme by default)
 //   e.g. node scripts/test-browser.mjs leader /home --width=1280 --height=900
 //        node scripts/test-browser.mjs admin /settings/organization --dark
@@ -119,7 +120,7 @@ const PAGE_HELPERS = `
 `;
 
 // dark: emulate prefers-color-scheme: dark (next-themes follows the system theme when nothing is chosen)
-export async function openBrowser({ role = "public", width = 390, height = 844, dark = false, baseUrl = DEFAULT_BASE_URL, db = "local", org = null } = {}) {
+export async function openBrowser({ role = "public", width = 390, height = 844, dark = false, baseUrl = DEFAULT_BASE_URL, db = "local", org = null, tour = false } = {}) {
   const isMobile = width < 900;
   const port = 9400 + Math.floor(Math.random() * 500);
   const profile = path.join(os.tmpdir(), `orggrid-test-profile-${port}`);
@@ -181,6 +182,8 @@ export async function openBrowser({ role = "public", width = 390, height = 844, 
   });
 
   await send("Page.enable");
+  // Every run is a new profile, so the first-time walkthrough (components/tour.tsx) would cover each screen.
+  if (!tour) await send("Page.addScriptToEvaluateOnNewDocument", { source: 'try { localStorage.setItem("tour-off", "1") } catch {}' });
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: isMobile ? 2 : 1, mobile: isMobile });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
