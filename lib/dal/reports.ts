@@ -68,7 +68,7 @@ export type DeliveredItem = {
 export type PersonReport = {
   record: TrackRecord;
   byWeek: { weekStart: Day; items: DeliveredItem[] }[];
-  openTasks: { id: string; title: string; dueDate: Day | null; projectName: string; overdue: boolean }[];
+  openTasks: { id: string; title: string; dueDate: Day | null; projectId: string; projectName: string; overdue: boolean }[];
   pastProjects: { projectId: string; projectName: string; organizationName: string; startDate: Day; endDate: Day | null }[];
 };
 
@@ -96,7 +96,7 @@ export async function personReport(userId: string): Promise<PersonReport> {
   }
   const day = today();
   const open = await db
-    .select({ id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, projectName: projects.name })
+    .select({ id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, projectId: tasks.projectId, projectName: projects.name })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(and(eq(tasks.assigneeId, userId), ne(tasks.status, "done")))

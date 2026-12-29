@@ -1,5 +1,5 @@
 export const APP_NAME = "PlanHR";
-export const COMPANY_NAME = "Blue Peak";
+export const COMPANY_NAME = "Bluepeak"; // one word, one capital letter (brand guidelines)
 
 export const ROLES = ["staff", "manager", "hr", "admin"] as const;
 export type Role = (typeof ROLES)[number];

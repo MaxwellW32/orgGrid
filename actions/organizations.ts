@@ -27,7 +27,7 @@ export async function createOrganization(form: FormData): Promise<ActionResult<{
     const viewer = await requireAllowed(canManageClients);
     const created = await db.transaction(async (tx) => {
       const [org] = await tx.insert(organizations).values({ ...data, createdById: viewer.userId }).returning();
-      await record(tx, { actorId: viewer.userId, entityType: "organization", entityId: org.id, action: "created", summary: `Added organization ${org.name}`, after: data });
+      await record(tx, { actorId: viewer.userId, entityType: "organization", entityId: org.id, action: "created", summary: `Added client ${org.name}`, after: data });
       return org;
     });
     return ok({ id: created.id }, `${created.name} added.`);

@@ -1,26 +1,59 @@
 "use client";
 
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { NavItem } from "@/lib/permissions";
+import { useState, type ReactNode } from "react";
+import type { NavGroup } from "@/lib/permissions";
 
-export function Nav({ items }: { items: NavItem[] }) {
+/** Which menu item a page belongs to when its address doesn't say so. */
+const HOME_OF: [string, string][] = [
+  ["/projects/", "/organizations"],
+  ["/tasks/", "/my-tasks"],
+];
+
+/** The side menu; on a phone, a bar with the logo and a Menu button that opens it. */
+export function Nav({ groups, brand, footer }: { groups: NavGroup[]; brand: ReactNode; footer: ReactNode }) {
   const pathname = usePathname();
+  // Open for the page it was opened on: going anywhere closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const home = HOME_OF.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? pathname;
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:pb-0">
-      {items.map((item) => {
-        const active = pathname === item.href || (item.href !== "/home" && pathname.startsWith(`${item.href}/`));
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${active ? "bg-brand text-white" : "text-ink hover:bg-page"}`}
-          >
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <aside className="sticky top-0 z-30 border-b border-line bg-surface lg:h-screen lg:border-r lg:border-b-0">
+      <div className={`flex flex-col lg:h-full ${open ? "max-h-dvh" : ""}`}>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-5 lg:pt-5">
+          {brand}
+          <button type="button" className="btn btn-sm lg:hidden" aria-expanded={open} aria-controls="main-menu" onClick={() => setOpenOn(open ? null : pathname)}>
+            {open ? <X aria-hidden size={18} /> : <Menu aria-hidden size={18} />}
+            {open ? "Close" : "Menu"}
+          </button>
+        </div>
+        <div id="main-menu" className={`min-h-0 grow flex-col overflow-y-auto lg:flex ${open ? "flex" : "hidden"}`}>
+          <nav aria-label="Main" className="grow px-3 pb-4">
+            {groups.map((group, i) => (
+              <div key={group.label ?? i} className="mt-3 first:mt-1">
+                {group.label ? <div className="px-3 pb-1 text-xs text-muted">{group.label}</div> : null}
+                {group.items.map((item) => {
+                  const active = home === item.href || home.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      data-tour={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex items-center rounded-md px-3 py-1.5 font-semibold pointer-coarse:min-h-11 ${active ? "bg-brand text-white" : "text-ink hover:bg-brand-soft"}`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+          {footer}
+        </div>
+      </div>
+    </aside>
   );
 }

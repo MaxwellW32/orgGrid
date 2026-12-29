@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import { db, type DbOrTx } from "@/db";
 import { auditLog, users } from "@/db/schema";
 
@@ -76,8 +76,24 @@ const selection = {
   after: auditLog.after,
 };
 
+/** Fields that hold a person's id. People read names, so the rows come back with those. */
+const PEOPLE_KEYS = ["managerId", "ownerId", "assigneeId", "reportsToId"];
+
 async function query(where: SQL | undefined, limit: number): Promise<AuditRow[]> {
-  return db.select(selection).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId)).where(where).orderBy(desc(auditLog.at)).limit(limit);
+  const rows = await db.select(selection).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId)).where(where).orderBy(desc(auditLog.at)).limit(limit);
+  const ids = new Set<string>();
+  for (const side of rows.flatMap((row) => [row.before, row.after])) {
+    for (const key of PEOPLE_KEYS) {
+      const value = (side as Record<string, unknown> | null)?.[key];
+      if (typeof value === "string") ids.add(value);
+    }
+  }
+  if (ids.size === 0) return rows;
+  const found = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, [...ids]));
+  const names = new Map(found.map((u) => [u.id, u.name]));
+  const named = (side: unknown) =>
+    side && typeof side === "object" ? Object.fromEntries(Object.entries(side).map(([key, v]) => [key, PEOPLE_KEYS.includes(key) ? (names.get(String(v)) ?? v) : v])) : side;
+  return rows.map((row) => ({ ...row, before: named(row.before), after: named(row.after) }));
 }
 
 export function historyOf(entityType: AuditEntity, entityId: string, limit = 100) {

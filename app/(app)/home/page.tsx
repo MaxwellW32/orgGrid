@@ -1,275 +1,270 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ApproveDecline } from "@/components/staffing-forms";
+import { PlanWeek, WeekNav } from "@/components/plan";
+import { RequestList } from "@/components/request-list";
 import { TaskList } from "@/components/task-list";
-import { Due, Empty, PageHeader, Progress, Section, Stat } from "@/components/ui";
-import { PlanGrid } from "@/components/plan-grid";
-import { addDays, formatDay, today } from "@/lib/dates";
+import { Due, Empty, Kind, NameList, PageHeader, Progress, Section, StatList } from "@/components/ui";
+import { addDays, formatDay, today, type Day } from "@/lib/dates";
 import { deliverablesOf, tasksOfPerson } from "@/lib/dal/delivery";
 import { listPeople } from "@/lib/dal/people";
-import { weeklyPlan } from "@/lib/dal/plan";
-import { projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
+import { weeklyPlan, weekFrom } from "@/lib/dal/plan";
+import { openableProjects, projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
 import { listRequests } from "@/lib/dal/requests";
 import type { Viewer } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Home" };
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const viewer = await requireViewer();
-  const first = viewer.name.split(" ")[0];
+  const week = weekFrom((await searchParams).week);
   return (
     <>
-      <PageHeader title={`Hello, ${first}`} subtitle={formatDay(today(), true)} />
-      {viewer.role === "manager" ? <ManagerHome viewer={viewer} /> : null}
+      <div className="peak-backdrop" aria-hidden />
+      <PageHeader title={`Hello, ${viewer.name.split(" ")[0]}`} subtitle={formatDay(today(), true)} />
+      {viewer.role === "manager" ? <ManagerHome viewer={viewer} week={week} /> : null}
       {viewer.role === "staff" ? <StaffHome viewer={viewer} /> : null}
-      {viewer.role === "hr" ? <HrHome viewer={viewer} /> : null}
-      {viewer.role === "admin" ? <AdminHome viewer={viewer} /> : null}
+      {viewer.role === "hr" || viewer.role === "admin" ? <StaffingHome viewer={viewer} week={week} /> : null}
     </>
   );
 }
 
+/** Everyone's week, or a manager's own team's: whoever needs attention first, the rest a click away. */
+async function WeekSection({ viewer, week, managerId }: { viewer: Viewer; week: Day; managerId?: string }) {
+  const [plan, canOpen] = await Promise.all([weeklyPlan({ start: week, managerId }), openableProjects(viewer)]);
+  const planHref = (extra: Record<string, string>) => `/plan?${new URLSearchParams({ ...(managerId ? { manager: managerId } : {}), ...extra })}`;
+  return (
+    <Section
+      title={managerId ? "Your team's week" : "The week"}
+      actions={
+        <Link className="link" href={planHref({ view: "full" })}>
+          Full plan
+        </Link>
+      }
+    >
+      <WeekNav start={week} thisWeek={plan.thisWeek} hrefFor={(w) => `/home?week=${w}`} />
+      <PlanWeek rows={plan.rows} canOpen={canOpen} limit={12} moreHref={planHref({ week })} />
+    </Section>
+  );
+}
+
 /** Deliverables front and centre: what has to be delivered, by whom, by when. */
-async function ManagerHome({ viewer }: { viewer: Viewer }) {
+async function ManagerHome({ viewer, week }: { viewer: Viewer; week: Day }) {
   const projects = (await visibleProjects(viewer)).filter((p) => p.managerId === viewer.userId);
   const ids = projects.map((p) => p.id);
   const [progress, team, open] = await Promise.all([projectProgress(ids), projectTeam(ids), deliverablesOf(ids, { openOnly: true })]);
   const day = today();
+  if (projects.length === 0) {
+    return (
+      <Section title="Your projects">
+        <Empty>You aren&apos;t managing a project yet. HR assigns managers to projects.</Empty>
+      </Section>
+    );
+  }
   return (
     <>
-      <Section title="What you need to deliver">
-        {open.length === 0 ? (
-          <Empty>Nothing open. Break a project&apos;s SOW into deliverables from its page.</Empty>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Deliverable</th>
-                  <th>Project</th>
-                  <th>Owner</th>
-                  <th>Due</th>
-                  <th>Tasks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {open.map((d) => (
-                  <tr key={d.id}>
-                    <td>
-                      <Link className="link" href={`/projects/${d.projectId}#deliverable-${d.id}`}>
-                        {d.title}
-                      </Link>
-                    </td>
-                    <td>{projects.find((p) => p.id === d.projectId)?.name}</td>
-                    <td>{d.ownerName ?? <span className="text-muted">No owner</span>}</td>
-                    <td>
-                      <Due date={d.dueDate} today={day} />
-                    </td>
-                    <td>
-                      <Progress done={d.tasks.filter((t) => t.status === "done").length} total={d.tasks.length} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="mb-6 grid gap-4 lg:grid-cols-2">
         {projects.map((p) => {
           const pr = progress.get(p.id)!;
           const members = (team.get(p.id) ?? []).filter((m) => m.current || m.startDate > day);
           return (
             <section key={p.id} className="card card-pad">
-              <div className="text-xs font-semibold text-muted uppercase">{p.organizationName}</div>
-              <Link href={`/projects/${p.id}`} className="text-lg font-bold hover:underline">
-                {p.name}
-              </Link>
-              <div className="mt-2">
-                <Progress done={pr.deliverablesDone} total={pr.deliverables} />
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2 text-sm">
-                {pr.overdueTasks ? <span className="badge badge-danger">{pr.overdueTasks} overdue tasks</span> : <span className="badge badge-ok">Nothing overdue</span>}
+              <Kind>
+                Client:{" "}
+                <Link className="hover:text-brand hover:underline" href={`/organizations/${p.organizationId}`}>
+                  {p.organizationName}
+                </Link>
+              </Kind>
+              <h2 className="h2">
+                <Link href={`/projects/${p.id}`} className="hover:text-brand hover:underline">
+                  {p.name}
+                </Link>
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <Progress done={pr.deliverablesDone} total={pr.deliverables} noun="deliverables" />
+                {pr.overdueTasks ? <span className="badge badge-danger">{pr.overdueTasks} overdue {pr.overdueTasks === 1 ? "task" : "tasks"}</span> : null}
               </div>
               <div className="mt-3 text-sm">
-                <span className="font-semibold">Team: </span>
-                {members.length ? members.map((m) => m.name).join(", ") : <span className="text-muted">nobody yet. </span>}
-                {members.length === 0 ? (
-                  <Link className="link" href={`/find?project=${p.id}`}>
-                    Find people
-                  </Link>
-                ) : null}
+                {members.length ? (
+                  <>
+                    <span className="text-muted">Team:</span> {members.map((m) => m.name).join(", ")}
+                  </>
+                ) : (
+                  <>
+                    <span className="text-muted">Nobody on the team yet.</span>{" "}
+                    <Link className="link" href={`/find?project=${p.id}`}>
+                      Find people
+                    </Link>
+                  </>
+                )}
               </div>
             </section>
           );
         })}
       </div>
-      {projects.length === 0 ? <Empty>You aren&apos;t managing a project yet. HR assigns managers to projects.</Empty> : null}
+      <Section title="What you need to deliver">
+        {open.length === 0 ? (
+          <Empty>
+            Nothing open. Open a project above and break its statement of work into deliverables.
+          </Empty>
+        ) : (
+          <table className="table table-stack">
+            <thead>
+              <tr>
+                <th>Deliverable</th>
+                <th>Project</th>
+                <th>Owner</th>
+                <th>Due</th>
+                <th>Tasks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {open.map((d) => (
+                <tr key={d.id}>
+                  <td>
+                    <Link className="link" href={`/projects/${d.projectId}#deliverable-${d.id}`}>
+                      {d.title}
+                    </Link>
+                  </td>
+                  <td data-label="Project">{projects.find((p) => p.id === d.projectId)?.name}</td>
+                  <td data-label="Owner">{d.ownerName ?? <span className="text-muted">No owner</span>}</td>
+                  <td data-label="Due" className="whitespace-nowrap">
+                    <Due date={d.dueDate} today={day} />
+                  </td>
+                  <td data-label="Tasks">
+                    <Progress done={d.tasks.filter((t) => t.status === "done").length} total={d.tasks.length} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+      <WeekSection viewer={viewer} week={week} managerId={viewer.userId} />
     </>
   );
 }
 
 async function StaffHome({ viewer }: { viewer: Viewer }) {
-  const projects = await visibleProjects(viewer);
   const day = today();
-  const current = projects.filter((p) => p.startDate <= addDays(day, 14));
+  const current = (await visibleProjects(viewer)).filter((p) => p.startDate <= addDays(day, 14));
   const [open, mine] = await Promise.all([deliverablesOf(current.map((p) => p.id), { openOnly: true }), tasksOfPerson(viewer.userId)]);
   return (
     <>
+      <Section
+        title="Your open tasks"
+        actions={
+          <Link className="link" href="/my-tasks">
+            Open your board
+          </Link>
+        }
+      >
+        <TaskList tasks={mine} today={day} canOpen={() => true} empty="Nothing to do right now. Tasks appear here when a manager gives you one." />
+      </Section>
       {current.length === 0 ? (
         <Section title="Your project">
-          <Empty>You&apos;re not on a project right now.</Empty>
+          <div className="px-4 py-8 text-center text-sm text-muted">
+            You&apos;re not on a project right now.{" "}
+            <Link className="link" href={`/people/${viewer.userId}`}>
+              Check your skills are up to date
+            </Link>{" "}
+            so managers can find you.
+          </div>
         </Section>
-      ) : (
-        current.map((p) => (
+      ) : null}
+      {current.map((p) => {
+        const list = open.filter((d) => d.projectId === p.id);
+        return (
           <Section
             key={p.id}
             title={
               <>
-                {p.organizationName} · <Link className="hover:underline" href={`/projects/${p.id}`}>{p.name}</Link>
+                <Kind>
+                  <span className="font-sans font-normal">Client: {p.organizationName}</span>
+                </Kind>
+                <Link className="hover:text-brand hover:underline" href={`/projects/${p.id}`}>
+                  {p.name}
+                </Link>
               </>
             }
-            actions={<span className="text-sm text-muted">Manager: {p.managerName ?? "—"}</span>}
+            actions={<span className="text-sm text-muted">Manager: {p.managerName ?? "none yet"}</span>}
           >
-            {open.filter((d) => d.projectId === p.id).length === 0 ? (
+            {list.length === 0 ? (
               <Empty>No open deliverables.</Empty>
             ) : (
               <ul className="divide-y divide-line">
-                {open
-                  .filter((d) => d.projectId === p.id)
-                  .map((d) => (
-                    <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-                      <Link className="link" href={`/projects/${p.id}#deliverable-${d.id}`}>
-                        {d.title}
-                      </Link>
-                      <span className="flex items-center gap-3 text-muted">
-                        {d.ownerId === viewer.userId ? <span className="badge badge-brand">You own this</span> : d.ownerName}
-                        <Due date={d.dueDate} today={day} />
-                      </span>
-                    </li>
-                  ))}
+                {list.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3">
+                    <Link className="link" href={`/projects/${p.id}#deliverable-${d.id}`}>
+                      {d.title}
+                    </Link>
+                    <span className="flex items-center gap-4 text-sm text-muted">
+                      {d.ownerId === viewer.userId ? <span className="badge badge-brand">You own this</span> : (d.ownerName ?? "No owner")}
+                      <Due date={d.dueDate} today={day} />
+                    </span>
+                  </li>
+                ))}
               </ul>
             )}
           </Section>
-        ))
-      )}
-      <Section title="Your open tasks" actions={<Link className="link text-sm" href="/my-tasks">Open your board</Link>}>
-        <TaskList tasks={mine} today={day} showProject />
-      </Section>
+        );
+      })}
     </>
   );
 }
 
-async function HrHome({ viewer }: { viewer: Viewer }) {
-  const [pending, bench, ending] = await Promise.all([listRequests(viewer, ["pending"]), benchPeople(), endingSoon()]);
-  return (
-    <>
-      <Section title={`Requests waiting for you (${pending.length})`} actions={<Link className="link text-sm" href="/requests">All requests</Link>}>
-        {pending.length === 0 ? (
-          <Empty>No requests waiting.</Empty>
-        ) : (
-          <ul className="divide-y divide-line">
-            {pending.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-                <div className="text-sm">
-                  <div>
-                    <strong>{r.requestedByName}</strong> asks for{" "}
-                    <Link className="link" href={`/people/${r.userId}`}>
-                      {r.personName}
-                    </Link>{" "}
-                    on{" "}
-                    <Link className="link" href={`/projects/${r.projectId}`}>
-                      {r.projectName}
-                    </Link>{" "}
-                    ({r.organizationName})
-                  </div>
-                  <div className="text-muted">
-                    From {formatDay(r.startDate)} {r.endDate ? `to ${formatDay(r.endDate)}` : "until the project ends"}
-                    {r.note ? ` · “${r.note}”` : ""}
-                  </div>
-                </div>
-                <ApproveDecline requestId={r.id} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-      <BenchAndEnding bench={bench} ending={ending} />
-    </>
-  );
-}
-
-async function AdminHome({ viewer }: { viewer: Viewer }) {
-  const [people, pending, plan, ending] = await Promise.all([listPeople(), listRequests(viewer, ["pending"]), weeklyPlan({ weeksBack: 1, weeks: 6 }), endingSoon()]);
-  const workers = people.filter((p) => p.role === "staff");
-  const bench = workers.filter((p) => p.currentProjects.length === 0);
-  const overdue = plan.rows.filter((r) => r.cells.find((c) => c.weekStart === plan.thisWeek)?.state === "overdue").length;
-  return (
-    <>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="People" value={people.length} />
-        <Stat label="On the bench" value={bench.length} tone={bench.length ? "free" : undefined} />
-        <Stat label="Overdue this week" value={overdue} tone={overdue ? "danger" : "ok"} />
-        <Stat label="Requests waiting" value={pending.length} tone={pending.length ? "warn" : undefined} />
-      </div>
-      <Section title="This week and the next few" actions={<Link className="link text-sm" href="/plan">Full weekly plan</Link>}>
-        <PlanGrid weeks={plan.weeks} rows={plan.rows} thisWeek={plan.thisWeek} />
-      </Section>
-      <BenchAndEnding bench={bench} ending={ending} />
-    </>
-  );
-}
-
-async function benchPeople() {
-  return (await listPeople({ role: "staff", availability: "free" })).slice(0, 50);
-}
-
-async function endingSoon() {
+/** HR and admins: four numbers that open the people behind them, the requests to decide, then everyone's week. */
+async function StaffingHome({ viewer, week }: { viewer: Viewer; week: Day }) {
   const day = today();
-  const people = await listPeople();
-  return people
-    .flatMap((p) => p.currentProjects.filter((b) => b.end !== null && b.end <= addDays(day, 14)).map((b) => ({ person: p, booking: b })))
-    .sort((a, b) => a.booking.end!.localeCompare(b.booking.end!));
-}
-
-function BenchAndEnding({ bench, ending }: { bench: Awaited<ReturnType<typeof benchPeople>>; ending: Awaited<ReturnType<typeof endingSoon>> }) {
+  const soon = addDays(day, 14);
+  const [people, pending, now] = await Promise.all([listPeople(), listRequests(viewer, ["pending"]), weeklyPlan()]);
+  const bench = people.filter((p) => p.role === "staff" && p.currentProjects.length === 0);
+  const overdue = now.rows.filter((r) => r.cells[0]!.state === "overdue");
+  const ending = people
+    .flatMap((p) => p.currentProjects.flatMap((b) => (p.role === "staff" && b.end !== null && b.end <= soon ? [{ person: p, project: b.projectName, end: b.end }] : [])))
+    .sort((a, b) => a.end.localeCompare(b.end));
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Section title={`On the bench (${bench.length})`} actions={<Link className="link text-sm" href="/people?availability=free">See all</Link>}>
-        {bench.length === 0 ? (
-          <Empty>Everyone is on a project.</Empty>
-        ) : (
-          <ul className="divide-y divide-line">
-            {bench.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
-                <Link className="link" href={`/people/${p.id}`}>
-                  {p.name}
-                </Link>
-                <span className="truncate text-muted">{p.skills.slice(0, 3).map((s) => s.name).join(", ") || p.title}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-      <Section title="Bookings ending in the next two weeks">
-        {ending.length === 0 ? (
-          <Empty>None.</Empty>
-        ) : (
-          <ul className="divide-y divide-line">
-            {ending.map(({ person, booking }) => (
-              <li key={`${person.id}-${booking.projectId}`} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
-                <span>
-                  <Link className="link" href={`/people/${person.id}`}>
-                    {person.name}
-                  </Link>{" "}
-                  · {booking.projectName}
-                </span>
-                <span className="text-muted">ends {formatDay(booking.end)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-    </div>
+    <>
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatList label="On the bench" value={bench.length} title={`On the bench (${bench.length})`}>
+          <NameList
+            empty="Everyone is on a project."
+            rows={bench.map((p) => ({ key: p.id, href: `/people/${p.id}`, name: p.name, note: p.title, fact: <span className="text-muted">{p.skills.slice(0, 2).map((s) => s.name).join(", ")}</span> }))}
+          />
+        </StatList>
+        <StatList label="Requests waiting" value={pending.length} tone={pending.length ? "warn" : undefined} title={`Requests waiting (${pending.length})`}>
+          <NameList
+            empty="No requests waiting."
+            rows={pending.map((r) => ({ key: r.id, href: `/people/${r.userId}`, name: r.personName, note: `For ${r.projectName} · ${r.organizationName}`, fact: <span className="text-muted">{r.requestedByName}</span> }))}
+          />
+          <p className="mt-5">
+            <Link className="btn" href="/requests">
+              Go to requests
+            </Link>
+          </p>
+        </StatList>
+        <StatList label="Overdue this week" value={overdue.length} tone={overdue.length ? "danger" : "ok"} title={`Overdue this week (${overdue.length})`}>
+          <NameList
+            empty="Nobody has anything overdue."
+            rows={overdue.map((r) => {
+              const late = r.cells[0]!.tasks.filter((t) => t.state === "overdue");
+              return { key: r.person.id, href: `/people/${r.person.id}`, name: r.person.name, note: late.map((t) => t.title).join(", "), fact: <span className="font-semibold text-danger">Since {formatDay(late[0]?.dueDate)}</span> };
+            })}
+          />
+        </StatList>
+        <StatList label="Free within two weeks" value={ending.length} title={`Bookings ending by ${formatDay(soon)}`}>
+          <NameList
+            empty="No bookings end in the next two weeks."
+            rows={ending.map((e) => ({ key: `${e.person.id}-${e.project}`, href: `/people/${e.person.id}`, name: e.person.name, note: e.project, fact: <span className="text-muted">Ends {formatDay(e.end)}</span> }))}
+          />
+        </StatList>
+      </div>
+      {pending.length ? (
+        <Section title="Requests to decide" actions={<Link className="link" href="/requests">All requests</Link>}>
+          <RequestList rows={pending.slice(0, 5)} viewer={viewer} canOpen={() => true} />
+        </Section>
+      ) : null}
+      <WeekSection viewer={viewer} week={week} />
+    </>
   );
 }

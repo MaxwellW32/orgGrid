@@ -1,79 +1,99 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Empty, PageHeader } from "@/components/ui";
-import { listPeople } from "@/lib/dal/people";
-import { allProjectsForChart, projectTeam } from "@/lib/dal/projects";
+import { Empty, Kind, LinkIf, PageHeader, Views } from "@/components/ui";
+import { COMPANY_NAME } from "@/lib/constants";
+import { listPeople, type PersonRow } from "@/lib/dal/people";
+import { allProjectsForChart, openableProjects, projectTeam } from "@/lib/dal/projects";
+import type { Viewer } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Org chart" };
 
-/** Organization → project → manager → team, as the client described it; plus who reports to whom inside Blue Peak. */
+/** Client → project → manager → team, as the client described it; plus who reports to whom inside Bluepeak. */
 export default async function OrgChartPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  await requireViewer();
+  const viewer = await requireViewer();
   const { view } = await searchParams;
   const reporting = view === "reporting";
   return (
     <>
       <PageHeader
         title="Org chart"
-        subtitle={reporting ? "Who reports to whom inside PlanHR." : "Every client organization, its projects, their managers and teams."}
+        subtitle={reporting ? `Who reports to whom inside ${COMPANY_NAME}.` : "Each client, its projects, and who is on them."}
         actions={
-          <div className="flex gap-1 rounded-md border border-line bg-surface p-0.5">
-            <Link className={`btn btn-sm border-0 ${reporting ? "" : "btn-primary"}`} href="/org-chart">
-              By client
-            </Link>
-            <Link className={`btn btn-sm border-0 ${reporting ? "btn-primary" : ""}`} href="/org-chart?view=reporting">
-              Reporting lines
-            </Link>
-          </div>
+          <Views
+            label="Chart"
+            items={[
+              { href: "/org-chart", label: "By client", active: !reporting },
+              { href: "/org-chart?view=reporting", label: "Reporting lines", active: reporting },
+            ]}
+          />
         }
       />
-      {reporting ? <ReportingLines /> : <ByClient />}
+      {reporting ? <ReportingLines /> : <ByClient viewer={viewer} />}
     </>
   );
 }
 
-async function ByClient() {
+const personLink = "font-semibold hover:text-brand hover:underline";
+
+async function ByClient({ viewer }: { viewer: Viewer }) {
   const projects = await allProjectsForChart();
-  const teams = await projectTeam(projects.map((p) => p.id));
+  const [teams, canOpen] = await Promise.all([projectTeam(projects.map((p) => p.id)), openableProjects(viewer)]);
   const orgs = [...new Map(projects.map((p) => [p.organizationId, p.organizationName])).entries()];
-  if (orgs.length === 0) return <Empty>No active projects.</Empty>;
+  if (orgs.length === 0) {
+    return (
+      <div className="card">
+        <Empty>No running projects.</Empty>
+      </div>
+    );
+  }
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {orgs.map(([orgId, orgName]) => (
-        <section key={orgId} className="card card-pad">
-          <Link href={`/organizations/${orgId}`} className="text-lg font-bold hover:underline">
-            {orgName}
-          </Link>
-          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <section key={orgId} className="card overflow-hidden">
+          <div className="border-b border-line bg-brand-soft px-4 py-3">
+            <Kind>Client</Kind>
+            <h2 className="h2">
+              <Link href={`/organizations/${orgId}`} className="hover:text-brand hover:underline">
+                {orgName}
+              </Link>
+            </h2>
+          </div>
+          <div className="divide-y divide-line">
             {projects
               .filter((p) => p.organizationId === orgId)
               .map((p) => {
                 const team = (teams.get(p.id) ?? []).filter((m) => m.current);
                 return (
-                  <div key={p.id} className="rounded-md border border-line p-3">
-                    <div className="text-sm font-bold">{p.name}</div>
-                    <div className="mt-2 border-l-2 border-[#0A1033] pl-3">
-                      <div className="text-sm">
-                        <span className="badge badge-brand">Manager</span>{" "}
-                        {p.managerId ? (
-                          <Link className="link" href={`/people/${p.managerId}`}>
-                            {p.managerName}
-                          </Link>
-                        ) : (
-                          <span className="text-muted">none yet</span>
-                        )}
-                      </div>
-                      <ul className="mt-1 space-y-0.5 border-l border-line pl-3 text-sm">
+                  <div key={p.id} className="grid gap-x-8 gap-y-3 p-4 md:grid-cols-[1fr_12rem_2fr]">
+                    <div>
+                      <Kind>Project</Kind>
+                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
+                        {p.name}
+                      </LinkIf>
+                    </div>
+                    <div>
+                      <Kind>Manager</Kind>
+                      {p.managerId ? (
+                        <Link className={personLink} href={`/people/${p.managerId}`}>
+                          {p.managerName}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">None yet</span>
+                      )}
+                    </div>
+                    <div>
+                      <Kind>Team{team.length ? ` (${team.length})` : ""}</Kind>
+                      {team.length === 0 ? <span className="text-muted">Nobody yet</span> : null}
+                      <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
                         {team.map((m) => (
                           <li key={m.assignmentId}>
-                            <Link className="hover:underline" href={`/people/${m.userId}`}>
+                            <Link className={personLink} href={`/people/${m.userId}`}>
                               {m.name}
-                            </Link>{" "}
-                            <span className="text-xs text-muted">{m.title}</span>
+                            </Link>
+                            <span className="block text-sm text-muted">{m.title}</span>
                           </li>
                         ))}
-                        {team.length === 0 ? <li className="text-xs text-muted">No team yet</li> : null}
                       </ul>
                     </div>
                   </div>
@@ -88,27 +108,64 @@ async function ByClient() {
 
 async function ReportingLines() {
   const people = await listPeople();
-  const byBoss = new Map<string | null, typeof people>();
+  const known = new Set(people.map((p) => p.id));
+  const byBoss = new Map<string | null, PersonRow[]>();
   for (const p of people) {
-    const key = p.reportsToId && people.some((x) => x.id === p.reportsToId) ? p.reportsToId : null;
+    const key = p.reportsToId && known.has(p.reportsToId) ? p.reportsToId : null;
     byBoss.set(key, [...(byBoss.get(key) ?? []), p]);
   }
-  const render = (bossId: string | null, depth: number): React.ReactNode => {
+  const name = (p: PersonRow) => (
+    <>
+      <Link className={personLink} href={`/people/${p.id}`}>
+        {p.name}
+      </Link>
+      <span className="block text-sm text-muted">{p.title}</span>
+    </>
+  );
+  /** Below the second level: plain nested lists. */
+  const branch = (bossId: string, depth: number): React.ReactNode => {
     const reports = byBoss.get(bossId) ?? [];
     if (reports.length === 0 || depth > 8) return null;
     return (
-      <ul className={depth ? "mt-1 space-y-1 border-l border-line pl-4" : "space-y-2"}>
+      <ul className="space-y-2">
         {reports.map((p) => (
-          <li key={p.id} className="text-sm">
-            <Link className="link" href={`/people/${p.id}`}>
-              {p.name}
-            </Link>{" "}
-            <span className="text-xs text-muted">{p.title}</span>
-            {render(p.id, depth + 1)}
+          <li key={p.id}>
+            {name(p)}
+            {byBoss.has(p.id) ? <div className="mt-2 border-l border-line pl-4">{branch(p.id, depth + 1)}</div> : null}
           </li>
         ))}
       </ul>
     );
   };
-  return <div className="card card-pad">{render(null, 0)}</div>;
+  const tops = byBoss.get(null) ?? [];
+  const alone = tops.filter((p) => !byBoss.has(p.id));
+  return (
+    <div className="space-y-6">
+      {tops
+        .filter((p) => byBoss.has(p.id))
+        .map((top) => (
+          <section key={top.id} className="card overflow-hidden">
+            <div className="border-b border-line bg-brand-soft px-4 py-3">{name(top)}</div>
+            <ul className="grid gap-x-8 gap-y-6 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {byBoss.get(top.id)!.map((p) => (
+                <li key={p.id}>
+                  {name(p)}
+                  {byBoss.has(p.id) ? <div className="mt-2 border-l-2 border-glacier pl-4">{branch(p.id, 2)}</div> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      {alone.length ? (
+        <section className="card overflow-hidden">
+          <div className="border-b border-line px-4 py-3 font-semibold">Report to nobody</div>
+          <ul className="grid gap-x-8 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {alone.map((p) => (
+              <li key={p.id}>{name(p)}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
 }

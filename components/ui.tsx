@@ -1,52 +1,100 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { Dialog } from "@/components/dialog";
 import { PROJECT_STATUS_LABEL, REQUEST_STATUS_LABEL, TASK_STATUS_LABEL, type ProjectStatus, type RequestStatus, type TaskStatus } from "@/lib/constants";
 import { formatDay, type Day } from "@/lib/dates";
 import { WEEK_STATE_LABEL, type WeekState } from "@/lib/delivery";
 
-export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
+export type Crumb = { href: string; label: string };
+
+/** The page's title, the way back up (client, then project, …) and what you can do here. */
+export function PageHeader({ title, subtitle, actions, crumbs = [], kind }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; kind?: string }) {
   return (
-    <header className="mb-5">
-      {back ? (
-        <Link href={back.href} className="mb-1 inline-block text-sm text-muted hover:text-ink">
-          ← {back.label}
-        </Link>
+    <header className="mb-6">
+      {crumbs.length ? (
+        <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {crumbs.map((crumb, i) => (
+              <li key={crumb.href} className="flex items-center gap-2">
+                {i ? <span aria-hidden>/</span> : null}
+                <Link href={crumb.href} className="inline-flex items-center pointer-coarse:min-h-11 hover:text-brand hover:underline">
+                  {crumb.label}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </nav>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
+          {kind ? <Kind>{kind}</Kind> : null}
           <h1 className="h1">{title}</h1>
-          {subtitle ? <p className="mt-0.5 text-sm text-muted">{subtitle}</p> : null}
+          {subtitle ? <div className="mt-1 max-w-3xl text-muted">{subtitle}</div> : null}
         </div>
-        {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
     </header>
   );
 }
 
+/** What the name under it is ("Client", "Project", "Manager"), so two names are never mistaken for each other. */
+export function Kind({ children }: { children: ReactNode }) {
+  return <div className="text-xs text-muted">{children}</div>;
+}
+
+/** A link where the viewer may open it, plain text where they may not. */
+export function LinkIf({ ok, href, className = "link", children }: { ok: boolean; href: string; className?: string; children: ReactNode }) {
+  if (!ok) return <span className="font-semibold">{children}</span>;
+  return (
+    <Link className={className} href={href}>
+      {children}
+    </Link>
+  );
+}
+
 export function Section({ title, actions, children, className = "" }: { title: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`card mb-5 ${className}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+    <section className={`card mb-6 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3">
         <h2 className="h2">{title}</h2>
-        {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      <div>{children}</div>
+      {/* A table too wide for the screen scrolls inside its own box, never the page. */}
+      <div className="has-[>table]:overflow-x-auto">{children}</div>
     </section>
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-6 text-center text-sm text-muted">{children}</p>;
+/** A section that starts closed: worth having on the page, rarely needed. */
+export function FoldedSection({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <details className="group card mb-6">
+      <summary className="flex list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <h2 className="h2">{title}</h2>
+        <ChevronDown aria-hidden size={20} className="text-muted group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-line">{children}</div>
+    </details>
+  );
 }
 
-export function Field({ label, children, className = "", hint }: { label: string; children: ReactNode; className?: string; hint?: string }) {
+/** Label and value pairs. */
+export function Facts({ items, className = "" }: { items: [string, ReactNode][]; className?: string }) {
   return (
-    <label className={`block ${className}`}>
-      <span className="label">{label}</span>
-      {children}
-      {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
-    </label>
+    <dl className={`grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm ${className}`}>
+      {items.map(([label, value]) => (
+        <Fragment key={label}>
+          <dt className="text-muted">{label}</dt>
+          <dd className="min-w-0 break-words">{value ?? "—"}</dd>
+        </Fragment>
+      ))}
+    </dl>
   );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="px-4 py-8 text-center text-sm text-muted">{children}</p>;
 }
 
 const taskTone: Record<TaskStatus, string> = { todo: "badge-muted", in_progress: "badge-brand", blocked: "badge-danger", done: "badge-ok" };
@@ -54,7 +102,7 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   return <span className={`badge ${taskTone[status]}`}>{TASK_STATUS_LABEL[status]}</span>;
 }
 
-const projectTone: Record<ProjectStatus, string> = { planned: "badge-muted", active: "badge-ok", closed: "badge-muted" };
+const projectTone: Record<ProjectStatus, string> = { planned: "badge-muted", active: "badge-brand", closed: "badge-muted" };
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <span className={`badge ${projectTone[status]}`}>{PROJECT_STATUS_LABEL[status]}</span>;
 }
@@ -64,39 +112,129 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
   return <span className={`badge ${requestTone[status]}`}>{REQUEST_STATUS_LABEL[status]}</span>;
 }
 
-const weekTone: Record<WeekState, string> = { free: "badge-free", on_track: "badge-ok", at_risk: "badge-warn", overdue: "badge-danger" };
+const weekTone: Record<WeekState, string> = { free: "badge badge-brand", on_track: "text-xs text-ok", at_risk: "badge badge-warn", overdue: "badge badge-danger" };
+/** On track is the normal case, so it is quiet text; the others are badges. */
 export function WeekStateBadge({ state }: { state: WeekState }) {
-  return <span className={`badge ${weekTone[state]}`}>{WEEK_STATE_LABEL[state]}</span>;
+  return <span className={`whitespace-nowrap ${weekTone[state]}`}>{WEEK_STATE_LABEL[state]}</span>;
 }
 
-/** A due date that says "Overdue" in words when it has passed on open work. */
-export function Due({ date, closed = false, today }: { date: Day | null; closed?: boolean; today: Day }) {
+/** A due date that says "Overdue" in words when it has passed on open work. `label` adds "Due" where no column says it. */
+export function Due({ date, closed = false, today, label = false }: { date: Day | null; closed?: boolean; today: Day; label?: boolean }) {
   if (!date) return <span className="text-muted">No due date</span>;
-  if (!closed && date < today) return <span className="font-semibold text-danger">Overdue · {formatDay(date)}</span>;
-  return <span>{formatDay(date)}</span>;
+  if (!closed && date < today) return <span className="font-semibold whitespace-nowrap text-danger">Overdue · {formatDay(date)}</span>;
+  return (
+    <span className="whitespace-nowrap">
+      {label ? "Due " : ""}
+      {formatDay(date)}
+    </span>
+  );
 }
 
-export function Progress({ done, total }: { done: number; total: number }) {
-  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+export function Progress({ done, total, noun = "tasks" }: { done: number; total: number; noun?: string }) {
+  if (total === 0) return <span className="text-xs text-muted">No {noun} yet</span>;
+  const pct = Math.round((done / total) * 100);
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-2 w-24 overflow-hidden rounded-full bg-page ring-1 ring-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full bg-ok" style={{ width: `${pct}%` }} />
-      </div>
-      <span className="text-xs text-muted">
-        {done} of {total} done
+    <span className="inline-flex items-center gap-2">
+      <span className="h-2 w-20 overflow-hidden rounded-full bg-brand-soft" role="progressbar" aria-label={`${noun} done`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <span className="block h-full bg-brand" style={{ width: `${pct}%` }} />
       </span>
+      <span className="font-sans text-xs font-normal whitespace-nowrap text-muted">
+        {done} of {total} {noun} done
+      </span>
+    </span>
+  );
+}
+
+const statTone = { danger: "text-danger", warn: "text-warn", ok: "text-ok" };
+type StatProps = { label: string; value: ReactNode; tone?: keyof typeof statTone };
+
+function StatFace({ label, value, tone }: StatProps) {
+  return (
+    <>
+      <span className={`block font-heading text-3xl font-semibold ${tone ? statTone[tone] : ""}`}>{value}</span>
+      <span className="mt-1 block text-sm text-muted">{label}</span>
+    </>
+  );
+}
+
+export function Stat(props: StatProps) {
+  return (
+    <div className="card card-pad">
+      <StatFace {...props} />
     </div>
   );
 }
 
-export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "danger" | "warn" | "ok" | "free" }) {
-  const color = tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : tone === "ok" ? "text-ok" : tone === "free" ? "text-free" : "text-ink";
+/** A number that opens the list behind it. */
+export function StatList({ title, children, ...face }: StatProps & { title: ReactNode; children: ReactNode }) {
   return (
-    <div className="card card-pad">
-      <div className="text-xs font-semibold text-muted uppercase tracking-wide">{label}</div>
-      <div className={`mt-1 text-2xl font-bold ${color}`}>{value}</div>
-    </div>
+    <Dialog
+      title={title}
+      className="group card card-pad relative flex w-full items-start text-left hover:border-brand"
+      trigger={
+        <span className="block">
+          <StatFace {...face} />
+          <ChevronRight aria-hidden size={20} className="absolute top-4 right-4 text-muted group-hover:text-brand" />
+        </span>
+      }
+    >
+      {children}
+    </Dialog>
+  );
+}
+
+/** Rows of people (or anything) in a pop-up: a name that opens, and one fact on the right. */
+export function NameList({ rows, empty }: { rows: { key: string; href: string; name: string; note?: ReactNode; fact?: ReactNode }[]; empty: string }) {
+  if (rows.length === 0) return <p className="text-muted">{empty}</p>;
+  return (
+    <ul className="-my-3 divide-y divide-line">
+      {rows.map((row) => (
+        <li key={row.key} className="flex items-center justify-between gap-4 py-3">
+          <span className="min-w-0">
+            <Link className="link" href={row.href}>
+              {row.name}
+            </Link>
+            {row.note ? <span className="block text-sm text-muted">{row.note}</span> : null}
+          </span>
+          {row.fact ? <span className="shrink-0 text-right text-sm">{row.fact}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Filters above a list. */
+export function FilterBar({ children, clearHref }: { children: ReactNode; clearHref?: string | null }) {
+  return (
+    <form className="mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+      {children}
+      <div className="col-span-2 flex gap-2">
+        <button className="btn btn-primary">Filter</button>
+        {clearHref ? (
+          <Link className="btn" href={clearHref}>
+            Clear
+          </Link>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+/** Two or more ways to look at the same page. */
+export function Views({ label, items }: { label: string; items: { href: string; label: string; active: boolean }[] }) {
+  return (
+    <nav aria-label={label} className="inline-flex rounded-md border border-line bg-surface p-1">
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.active ? "page" : undefined}
+          className={`inline-flex items-center rounded px-3 py-1 text-sm font-semibold whitespace-nowrap pointer-coarse:min-h-11 ${item.active ? "bg-brand text-white" : "text-ink hover:text-brand"}`}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

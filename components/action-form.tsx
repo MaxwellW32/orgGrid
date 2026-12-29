@@ -1,10 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/lib/action-result";
 
 type Action = (form: FormData) => Promise<ActionResult<unknown>>;
+
+const Pending = createContext(false);
 
 /**
  * A form that runs a server action: shows its error under the form, a toast on success, and clears itself when
@@ -55,11 +57,13 @@ export function ActionForm({
         startTransition(() => run(data));
       }}
     >
-      <fieldset disabled={pending} className="contents">
-        {children}
-      </fieldset>
+      <Pending value={pending}>
+        <fieldset disabled={pending} className="contents">
+          {children}
+        </fieldset>
+      </Pending>
       {state && !state.ok ? (
-        <p role="alert" className="mt-2 w-full basis-full text-sm font-semibold text-danger">
+        <p role="alert" className="col-span-full mt-2 w-full basis-full text-sm font-semibold text-danger">
           {state.error}
         </p>
       ) : null}
@@ -67,10 +71,45 @@ export function ActionForm({
   );
 }
 
+/** The form's button. Says "Saving…" while its action runs. */
 export function SubmitButton({ children, className = "btn btn-primary" }: { children: ReactNode; className?: string }) {
+  const pending = useContext(Pending);
   return (
     <button type="submit" className={className}>
-      {children}
+      {pending ? "Saving…" : children}
     </button>
   );
+}
+
+/** The last row of a form in a pop-up: what it does, and a way out. */
+export function FormButtons({ submit, close }: { submit: string; close: () => void }) {
+  return (
+    <div className="col-span-full mt-1 flex flex-wrap gap-2">
+      <SubmitButton>{submit}</SubmitButton>
+      <button type="button" className="btn" onClick={close}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+/** A labelled field. `wide` takes the whole row of the form's grid. */
+export function Field({ label, hint, wide = false, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <label className={`block min-w-0 ${wide ? "col-span-full" : ""}`}>
+      <span className="label">{label}</span>
+      {children}
+      {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+export const FORM_GRID = "grid gap-4 sm:grid-cols-2";
+
+export function Choices({ items }: { items: { id: string; name: string }[] }) {
+  return items.map((item) => (
+    <option key={item.id} value={item.id}>
+      {item.name}
+    </option>
+  ));
 }

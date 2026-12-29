@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History } from "@/components/history";
 import { AddStepForm, CommentForm, EditTaskForm, StatusMenu, StepToggle } from "@/components/task-forms";
-import { Due, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
+import { Due, Facts, FoldedSection, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
 import { formatMoment, today } from "@/lib/dates";
 import { closedTiming } from "@/lib/delivery";
@@ -34,75 +34,94 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   ];
   const timing = task.closedAt ? closedTiming(task.closedAt, task.dueAtClose) : null;
 
+  const stepsDone = steps.filter((s) => s.done).length;
+
   return (
     <>
       <PageHeader
-        back={{ href: `/projects/${project.id}#deliverable-${task.deliverableId}`, label: `${project.name} · ${task.deliverableTitle}` }}
+        crumbs={[
+          { href: `/organizations/${project.organizationId}`, label: project.organizationName },
+          { href: `/projects/${project.id}`, label: project.name },
+          { href: `/projects/${project.id}#deliverable-${task.deliverableId}`, label: task.deliverableTitle },
+        ]}
+        kind="Task"
         title={task.title}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            <TaskStatusBadge status={task.status} /> {task.assigneeName ?? "Unassigned"} · Due: <Due date={task.dueDate} closed={task.status === "done"} today={day} />
-            {task.closedAt ? ` · done ${formatMoment(task.closedAt)}${timing === "late" ? " (late)" : timing === "no_due" ? "" : " (on time)"}` : ""}
-          </span>
+        actions={
+          <>
+            <Link className="btn" href={`/projects/${project.id}/board`}>
+              Task board
+            </Link>
+            {planner ? <EditTaskForm task={task} people={people} /> : null}
+          </>
         }
       />
-      <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
-        <div>
-          {worker ? (
-            <Section title="Status">
-              <div className="p-4">
-                <StatusMenu taskId={task.id} status={task.status} />
-                {task.status === "blocked" && task.blockedReason ? <p className="mt-2 text-sm font-semibold text-danger">Blocked: {task.blockedReason}</p> : null}
+      <div className="grid items-start gap-x-6 lg:grid-cols-[1fr_20rem]">
+        <div className="lg:order-last">
+          <Section title="About">
+            <Facts
+              className="p-4"
+              items={[
+                ["Status", <TaskStatusBadge key="status" status={task.status} />],
+                [
+                  "Assignee",
+                  task.assigneeId ? (
+                    <Link key="assignee" className="link" href={`/people/${task.assigneeId}`}>
+                      {task.assigneeName}
+                    </Link>
+                  ) : (
+                    "Nobody yet"
+                  ),
+                ],
+                ["Due", <Due key="due" date={task.dueDate} closed={task.status === "done"} today={day} />],
+                ...(task.closedAt
+                  ? ([["Done", `${formatMoment(task.closedAt)}${timing === "late" ? ", late" : timing === "no_due" ? "" : ", on time"}`]] as [string, string][])
+                  : []),
+              ]}
+            />
+            {task.status === "blocked" && task.blockedReason ? <p className="mx-4 mb-4 rounded bg-danger-soft px-3 py-2 text-sm text-danger">Blocked: {task.blockedReason}</p> : null}
+            {worker ? (
+              <div className="border-t border-line p-4">
+                <div className="label">Change status</div>
+                <StatusMenu key={task.status} taskId={task.id} status={task.status} title={task.title} />
               </div>
-            </Section>
-          ) : null}
-          {planner ? (
-            <Section title="Details">
-              <EditTaskForm task={task} people={people} />
-            </Section>
-          ) : task.description ? (
-            <Section title="Details">
-              <p className="p-4 text-sm whitespace-pre-wrap">{task.description}</p>
-            </Section>
-          ) : null}
-          <Section title="Comments">
-            <CommentForm taskId={task.id} />
-            <ol className="divide-y divide-line border-t border-line">
-              {comments.map((c) => (
-                <li key={c.id} className="px-4 py-3 text-sm">
-                  <div className="text-xs text-muted">
-                    <strong className="text-ink">{c.authorName ?? "Someone"}</strong> · {formatMoment(c.createdAt)}
-                  </div>
-                  <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
-                </li>
-              ))}
-            </ol>
+            ) : null}
           </Section>
         </div>
-        <div>
-          <Section title={`Steps (${steps.filter((s) => s.done).length}/${steps.length})`}>
-            <ul className="space-y-2 p-4">
+        <div className="min-w-0">
+          {task.description ? (
+            <Section title="Details">
+              <p className="p-4 whitespace-pre-wrap">{task.description}</p>
+            </Section>
+          ) : null}
+          <Section title={steps.length ? `Steps (${stepsDone} of ${steps.length} done)` : "Steps"}>
+            {steps.length === 0 ? <p className="px-4 pt-4 text-sm text-muted">{worker ? "Break the task into steps you can tick off." : "No steps."}</p> : null}
+            <ul className="space-y-1 px-4 pt-3 empty:hidden">
               {steps.map((s) => (
                 <li key={s.id}>
                   <StepToggle id={s.id} label={s.label} done={s.done} disabled={!worker} />
                 </li>
               ))}
-              {steps.length === 0 ? <li className="text-sm text-muted">No steps.</li> : null}
             </ul>
-            {worker ? (
-              <div className="border-t border-line p-4">
-                <AddStepForm taskId={task.id} />
-              </div>
+            <div className="p-4">{worker ? <AddStepForm taskId={task.id} /> : null}</div>
+          </Section>
+          <Section title={comments.length ? `Comments (${comments.length})` : "Comments"}>
+            {comments.length ? (
+              <ol className="divide-y divide-line border-b border-line">
+                {comments.map((c) => (
+                  <li key={c.id} className="px-4 py-3">
+                    <div className="text-sm text-muted">
+                      <strong className="text-ink">{c.authorName ?? "Someone"}</strong> · {formatMoment(c.createdAt)}
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
+                  </li>
+                ))}
+              </ol>
             ) : null}
+            <CommentForm taskId={task.id} />
           </Section>
-          <Section title="History">
+          <FoldedSection title="History">
             <History rows={history} />
-          </Section>
-          <p className="text-sm">
-            <Link className="link" href={`/projects/${project.id}/board`}>
-              Open the project&apos;s board
-            </Link>
-          </p>
+          </FoldedSection>
         </div>
       </div>
     </>

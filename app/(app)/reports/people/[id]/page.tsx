@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Empty, PageHeader, Section, Stat } from "@/components/ui";
+import { Due, Empty, LinkIf, PageHeader, Section, Stat } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
-import { formatDay, formatMoment, formatWeek } from "@/lib/dates";
+import { formatDay, formatWeekRange, today } from "@/lib/dates";
 import { getPerson } from "@/lib/dal/people";
+import { openableProjects } from "@/lib/dal/projects";
 import { personReport } from "@/lib/dal/reports";
 import { canSeePersonReport } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Track record" };
 
-const timingBadge = {
-  early: <span className="badge badge-ok">Early</span>,
-  on_time: <span className="badge badge-ok">On time</span>,
-  late: <span className="badge badge-danger">Late</span>,
-  no_due: <span className="badge badge-muted">No due date</span>,
+const timingLabel = {
+  early: <span className="text-ok">Early</span>,
+  on_time: <span className="text-ok">On time</span>,
+  late: <span className="font-semibold text-danger">Late</span>,
+  no_due: <span className="text-muted">No due date</span>,
 };
 
 export default async function PersonReportPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,53 +27,52 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
     if (error instanceof GuardError) notFound();
     throw error;
   });
-  const report = await personReport(id);
+  const [report, canOpen] = await Promise.all([personReport(id), openableProjects(viewer)]);
+  const overdue = report.openTasks.filter((t) => t.overdue).length;
   const r = report.record;
+  const day = today();
   return (
     <>
       <PageHeader
-        back={viewer.role === "staff" ? undefined : { href: "/reports", label: "Reports" }}
+        crumbs={viewer.role === "staff" ? [] : [{ href: "/reports", label: "Reports" }]}
         title={viewer.userId === id ? "My track record" : `${person.name}: track record`}
-        subtitle={
-          <>
-            {person.title} ·{" "}
-            <Link className="link" href={`/people/${id}`}>
-              Profile
-            </Link>
-          </>
+        subtitle="On time means finished by the due date the task had then. Moving a date afterwards never changes this record."
+        actions={
+          <Link className="btn" href={`/people/${id}`}>
+            {viewer.userId === id ? "My profile" : "Profile"}
+          </Link>
         }
       />
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Delivered" value={r.delivered} />
-        <Stat label="On time" value={r.onTime} tone="ok" />
-        <Stat label="Late" value={r.late} tone={r.late ? "danger" : undefined} />
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="On-time rate" value={r.onTimeRate === null ? "—" : `${r.onTimeRate}%`} />
-        <Stat label="Overdue now" value={report.openTasks.filter((t) => t.overdue).length} tone={report.openTasks.some((t) => t.overdue) ? "danger" : "ok"} />
+        <Stat label="Finished" value={r.delivered} />
+        <Stat label="Finished late" value={r.late} />
+        <Stat label="Overdue now" value={overdue} tone={overdue ? "danger" : undefined} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
-        <Section title="Delivered, week by week">
+      <div className="grid items-start gap-x-6 lg:grid-cols-[1.6fr_1fr]">
+        <Section title="Finished, week by week">
           {report.byWeek.length === 0 ? (
-            <Empty>Nothing delivered yet.</Empty>
+            <Empty>Nothing finished yet.</Empty>
           ) : (
             <ol className="divide-y divide-line">
               {report.byWeek.map((week) => (
-                <li key={week.weekStart} className="px-4 py-3">
-                  <div className="mb-1 text-xs font-semibold text-muted uppercase">Week of {formatWeek(week.weekStart)}</div>
-                  <ul className="space-y-1">
+                <li key={week.weekStart} className="px-4 py-4">
+                  <h3 className="mb-2 font-sans text-sm font-normal text-muted">{formatWeekRange(week.weekStart)}</h3>
+                  <ul className="space-y-3">
                     {week.items.map((item) => (
-                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <span>
-                          <Link className="link" href={`/tasks/${item.id}`}>
+                      <li key={item.id} className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <LinkIf ok={canOpen(item.projectId)} href={`/tasks/${item.id}`}>
                             {item.title}
-                          </Link>{" "}
-                          <span className="text-muted">
-                            · {item.projectName} · {item.deliverableTitle}
-                          </span>
-                        </span>
-                        <span className="flex items-center gap-2 text-xs text-muted">
-                          done {formatMoment(item.closedAt)}
-                          {item.dueAtClose ? `, due ${formatDay(item.dueAtClose)}` : ""} {timingBadge[item.timing]}
-                        </span>
+                          </LinkIf>
+                          <div className="text-sm text-muted">
+                            {item.projectName} · {item.deliverableTitle}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right text-sm">
+                          {timingLabel[item.timing]}
+                          {item.dueAtClose ? <div className="text-muted">Due {formatDay(item.dueAtClose)}</div> : null}
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -88,11 +88,16 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
             ) : (
               <ul className="divide-y divide-line">
                 {report.openTasks.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
-                    <Link className="link" href={`/tasks/${t.id}`}>
-                      {t.title}
-                    </Link>
-                    <span className={t.overdue ? "font-semibold text-danger" : "text-muted"}>{t.overdue ? `Overdue · ${formatDay(t.dueDate)}` : formatDay(t.dueDate)}</span>
+                  <li key={t.id} className="flex items-start justify-between gap-4 px-4 py-3">
+                    <div className="min-w-0">
+                      <LinkIf ok={canOpen(t.projectId)} href={`/tasks/${t.id}`}>
+                        {t.title}
+                      </LinkIf>
+                      <div className="text-sm text-muted">{t.projectName}</div>
+                    </div>
+                    <span className="shrink-0 text-sm">
+                      <Due date={t.dueDate} today={day} />
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -104,10 +109,13 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
             ) : (
               <ul className="divide-y divide-line">
                 {report.pastProjects.map((p) => (
-                  <li key={`${p.projectId}-${p.startDate}`} className="px-4 py-2 text-sm">
-                    <div className="font-semibold">{p.projectName}</div>
-                    <div className="text-xs text-muted">
-                      {p.organizationName} · {formatDay(p.startDate)} – {p.endDate ? formatDay(p.endDate) : "open"}
+                  <li key={`${p.projectId}-${p.startDate}`} className="px-4 py-3">
+                    <LinkIf ok={canOpen(p.projectId)} href={`/projects/${p.projectId}`}>
+                      {p.projectName}
+                    </LinkIf>
+                    <div className="text-sm text-muted">{p.organizationName}</div>
+                    <div className="text-sm text-muted">
+                      {formatDay(p.startDate)} – {p.endDate ? formatDay(p.endDate) : "open"}
                     </div>
                   </li>
                 ))}

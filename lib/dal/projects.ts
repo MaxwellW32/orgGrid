@@ -6,7 +6,7 @@ import { assignments, deliverables, organizations, projects, sowDocuments, tasks
 import { GuardError } from "@/lib/action-result";
 import type { ProjectStatus } from "@/lib/constants";
 import { today } from "@/lib/dates";
-import { canViewProject, type ProjectAccess, type Viewer } from "@/lib/permissions";
+import { canRequestStaff, canStaff, canViewProject, type ProjectAccess, type Viewer } from "@/lib/permissions";
 
 export type ProjectRow = {
   id: string;
@@ -77,6 +77,13 @@ export async function visibleProjects(viewer: Viewer, opts: { organizationId?: s
     );
   }
   return baseProjects().where(parts.length ? and(...parts) : undefined).orderBy(asc(organizations.name), asc(projects.name));
+}
+
+/** Which projects the viewer may open, closed ones too: lists that name other people's projects link only these. */
+export async function openableProjects(viewer: Viewer): Promise<(projectId: string) => boolean> {
+  if (viewer.role === "hr" || viewer.role === "admin") return () => true;
+  const ids = new Set((await visibleProjects(viewer, { includeClosed: true })).map((p) => p.id));
+  return (projectId) => ids.has(projectId);
 }
 
 /** Every project of an organization with only what the org chart shows (names, manager, team size). */
@@ -163,7 +170,7 @@ export async function listOrganizations() {
       industry: organizations.industry,
       contactName: organizations.contactName,
       contactEmail: organizations.contactEmail,
-      projects: sql<number>`(select count(*)::int from ${projects} where ${projects.organizationId} = ${organizations.id} and ${projects.status} <> 'closed')`,
+      projects: sql<number>`(select count(*)::int from ${projects} where ${projects.organizationId} = ${organizations}.id and ${projects.status} <> 'closed')`,
     })
     .from(organizations)
     .orderBy(asc(organizations.name));
@@ -182,4 +189,10 @@ export async function managers() {
     .from(users)
     .where(and(eq(users.role, "manager"), eq(users.active, true)))
     .orderBy(asc(users.name));
+}
+
+/** The running projects the viewer can put someone on: all of them for HR and admins, a manager's own. */
+export async function projectsToStaff(viewer: Viewer): Promise<{ id: string; name: string }[]> {
+  const mine = (await visibleProjects(viewer)).filter((p) => canStaff(viewer) || canRequestStaff(viewer, { managerId: p.managerId, viewerBooked: false }));
+  return mine.map((p) => ({ id: p.id, name: `${p.name} (${p.organizationName})` }));
 }

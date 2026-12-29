@@ -1,132 +1,152 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Empty, PageHeader, Section } from "@/components/ui";
+import { Empty, LinkIf, PageHeader, Section, Views } from "@/components/ui";
+import { openableProjects } from "@/lib/dal/projects";
 import { peopleReport, projectsReport, sinceFor } from "@/lib/dal/reports";
-import { canSeeReports } from "@/lib/permissions";
+import { canSeeReports, type Viewer } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Reports" };
 
 const RANGES = [
-  ["30", "Last 30 days"],
-  ["90", "Last 90 days"],
-  ["365", "Last 12 months"],
+  ["30", "30 days"],
+  ["90", "90 days"],
+  ["365", "12 months"],
   ["all", "All time"],
 ] as const;
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ range?: string; view?: string }> }) {
   const viewer = await requireViewer();
   if (!canSeeReports(viewer)) redirect(`/reports/people/${viewer.userId}`);
-  const range = sinceFor((await searchParams).range);
-  const [people, projects] = await Promise.all([peopleReport(range.since), projectsReport()]);
-  const rated = people.filter((p) => p.onTimeRate !== null);
+  const params = await searchParams;
+  const byProject = params.view === "projects";
   return (
     <>
       <PageHeader
         title="Reports"
-        subtitle="On time means a task was done by the due date it had when it was finished; moving a date afterwards never changes the record."
+        subtitle={byProject ? "Running projects: what was promised, delivered and is overdue." : "Whether people finish on time, by the due date a task had when it was finished."}
         actions={
-          <a className="btn" href={`/api/reports/people?range=${range.key}`}>
-            Download CSV
-          </a>
+          <Views
+            label="Report"
+            items={[
+              { href: "/reports", label: "People", active: !byProject },
+              { href: "/reports?view=projects", label: "Projects", active: byProject },
+            ]}
+          />
         }
       />
-      <nav className="mb-4 flex flex-wrap gap-1" aria-label="Period">
-        {RANGES.map(([key, label]) => (
-          <Link key={key} href={`/reports?range=${key}`} className={`btn btn-sm ${range.key === key ? "btn-primary" : ""}`} aria-current={range.key === key ? "page" : undefined}>
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <Section title={`Engineers' track record · ${range.label}`}>
-        {people.length === 0 ? (
-          <Empty>No one yet.</Empty>
+      {byProject ? <Projects viewer={viewer} /> : <People range={params.range} />}
+    </>
+  );
+}
+
+async function People({ range: key }: { range?: string }) {
+  const range = sinceFor(key);
+  const people = await peopleReport(range.since);
+  // Nobody with nothing finished and nothing open: a row of zeros says nothing.
+  const rows = people.filter((p) => p.delivered || p.openNow);
+  const onTime = people.reduce((sum, p) => sum + p.onTime, 0);
+  const dated = onTime + people.reduce((sum, p) => sum + p.late, 0);
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Views label="Period" items={RANGES.map(([k, label]) => ({ href: `/reports?range=${k}`, label, active: range.key === k }))} />
+        <a className="btn" href={`/api/reports/people?range=${range.key}`}>
+          Download CSV
+        </a>
+      </div>
+      <Section
+        title={range.label}
+        actions={dated ? <span className="text-sm text-muted">Everyone together: {Math.round((onTime / dated) * 100)}% on time</span> : null}
+      >
+        {rows.length === 0 ? (
+          <Empty>Nothing finished in this period.</Empty>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Person</th>
-                  <th>Delivered</th>
-                  <th>On time</th>
-                  <th>Late</th>
-                  <th>On-time rate</th>
-                  <th>Avg days late</th>
-                  <th>Open now</th>
-                  <th>Overdue now</th>
-                </tr>
-              </thead>
-              <tbody>
-                {people.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Link className="link" href={`/reports/people/${p.id}`}>
-                        {p.name}
-                      </Link>
-                      <div className="text-xs text-muted">{p.title}</div>
-                    </td>
-                    <td>{p.delivered}</td>
-                    <td>{p.onTime}</td>
-                    <td>{p.late}</td>
-                    <td>
-                      {p.onTimeRate === null ? (
-                        <span className="text-muted">—</span>
-                      ) : (
-                        <span className={`badge ${p.onTimeRate >= 85 ? "badge-ok" : p.onTimeRate >= 65 ? "badge-warn" : "badge-danger"}`}>{p.onTimeRate}%</span>
-                      )}
-                    </td>
-                    <td>{p.averageDaysLate ?? "—"}</td>
-                    <td>{p.openNow}</td>
-                    <td>{p.overdueNow ? <span className="font-semibold text-danger">{p.overdueNow}</span> : 0}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {rated.length ? (
-          <p className="border-t border-line px-4 py-2 text-xs text-muted">
-            Team on-time rate: {Math.round(rated.reduce((s, p) => s + p.onTime, 0) / Math.max(1, rated.reduce((s, p) => s + p.onTime + p.late, 0)) * 100)}% of dated
-            tasks.
-          </p>
-        ) : null}
-      </Section>
-      <Section title="Projects: deliverables done against due">
-        <div className="overflow-x-auto">
-          <table className="table">
+          <table className="table table-stack">
             <thead>
               <tr>
-                <th>Project</th>
-                <th>Manager</th>
-                <th>Deliverables</th>
-                <th>Delivered</th>
-                <th>Delivered on time</th>
-                <th>Due by today</th>
-                <th>Overdue</th>
+                <th>Person</th>
+                <th>On-time rate</th>
+                <th>Finished</th>
+                <th>Late</th>
+                <th>Average days late</th>
+                <th>Open now</th>
+                <th>Overdue now</th>
               </tr>
             </thead>
             <tbody>
-              {projects.map((p) => (
+              {rows.map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <Link className="link" href={`/projects/${p.id}`}>
+                    <Link className="link" href={`/reports/people/${p.id}`}>
                       {p.name}
                     </Link>
-                    <div className="text-xs text-muted">{p.organizationName}</div>
+                    <div className="text-xs text-muted">{p.title}</div>
                   </td>
-                  <td>{p.managerName ?? "—"}</td>
-                  <td>{p.deliverables}</td>
-                  <td>{p.done}</td>
-                  <td>{p.doneOnTime}</td>
-                  <td>{p.dueByNow}</td>
-                  <td>{p.overdue ? <span className="badge badge-danger">{p.overdue} overdue</span> : <span className="badge badge-ok">None</span>}</td>
+                  <td data-label="On-time rate" className="font-semibold">
+                    {p.onTimeRate === null ? <span className="font-normal text-muted">—</span> : `${p.onTimeRate}%`}
+                  </td>
+                  <td data-label="Finished">{p.delivered}</td>
+                  <td data-label="Late">{p.late}</td>
+                  <td data-label="Average days late">{p.averageDaysLate || "—"}</td>
+                  <td data-label="Open now">{p.openNow}</td>
+                  <td data-label="Overdue now">{p.overdueNow ? <span className="font-semibold whitespace-nowrap text-danger">{p.overdueNow}</span> : "None"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        )}
       </Section>
+      {rows.length < people.length ? (
+        <p className="text-xs text-muted">
+          {people.length - rows.length} people with nothing finished in this period and nothing open aren&apos;t listed.
+        </p>
+      ) : null}
     </>
+  );
+}
+
+async function Projects({ viewer }: { viewer: Viewer }) {
+  const [projects, canOpen] = await Promise.all([projectsReport(), openableProjects(viewer)]);
+  return (
+    <Section title={`${projects.length} running ${projects.length === 1 ? "project" : "projects"}`}>
+      {projects.length === 0 ? (
+        <Empty>No running projects.</Empty>
+      ) : (
+        <table className="table table-stack">
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Client</th>
+              <th>Manager</th>
+              <th>Deliverables</th>
+              <th>Due by today</th>
+              <th>Delivered</th>
+              <th>On time</th>
+              <th>Overdue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {projects.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
+                    {p.name}
+                  </LinkIf>
+                </td>
+                <td data-label="Client">{p.organizationName}</td>
+                <td data-label="Manager">{p.managerName ?? "None yet"}</td>
+                <td data-label="Deliverables">{p.deliverables}</td>
+                <td data-label="Due by today">{p.dueByNow}</td>
+                <td data-label="Delivered">{p.done}</td>
+                <td data-label="On time">{p.doneOnTime}</td>
+                <td data-label="Overdue">{p.overdue ? <span className="font-semibold whitespace-nowrap text-danger">{p.overdue}</span> : "None"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
   );
 }
