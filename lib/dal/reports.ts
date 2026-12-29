@@ -1,10 +1,13 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { assignments, deliverables, organizations, projects, tasks, users } from "@/db/schema";
 import type { Role } from "@/lib/constants";
 import { addDays, dayOf, today, weekStart, type Day } from "@/lib/dates";
 import { closedTiming, trackRecord, type Timing, type TrackRecord } from "@/lib/delivery";
+
+const parent = alias(tasks, "parent");
 
 // Reports: each engineer's track record (on time against the due date a task had when it closed, so later edits
 // never change it), and each project's deliverables done against due.
@@ -60,6 +63,7 @@ export type DeliveredItem = {
   projectId: string;
   projectName: string;
   deliverableTitle: string;
+  parentTitle: string | null;
   closedAt: Date;
   dueAtClose: Day | null;
   timing: Timing;
@@ -68,7 +72,7 @@ export type DeliveredItem = {
 export type PersonReport = {
   record: TrackRecord;
   byWeek: { weekStart: Day; items: DeliveredItem[] }[];
-  openTasks: { id: string; title: string; dueDate: Day | null; projectId: string; projectName: string; overdue: boolean }[];
+  openTasks: { id: string; title: string; parentTitle: string | null; dueDate: Day | null; projectId: string; projectName: string; overdue: boolean }[];
   pastProjects: { projectId: string; projectName: string; organizationName: string; startDate: Day; endDate: Day | null }[];
 };
 
@@ -80,12 +84,14 @@ export async function personReport(userId: string): Promise<PersonReport> {
       projectId: tasks.projectId,
       projectName: projects.name,
       deliverableTitle: deliverables.title,
+      parentTitle: parent.title,
       closedAt: tasks.closedAt,
       dueAtClose: tasks.dueAtClose,
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(deliverables, eq(deliverables.id, tasks.deliverableId))
+    .leftJoin(parent, eq(parent.id, tasks.parentTaskId))
     .where(and(eq(tasks.assigneeId, userId), eq(tasks.status, "done"), isNotNull(tasks.closedAt)))
     .orderBy(desc(tasks.closedAt));
   const items: DeliveredItem[] = done.map((d) => ({ ...d, closedAt: d.closedAt!, timing: closedTiming(d.closedAt!, d.dueAtClose) }));
@@ -96,9 +102,10 @@ export async function personReport(userId: string): Promise<PersonReport> {
   }
   const day = today();
   const open = await db
-    .select({ id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, projectId: tasks.projectId, projectName: projects.name })
+    .select({ id: tasks.id, title: tasks.title, parentTitle: parent.title, dueDate: tasks.dueDate, projectId: tasks.projectId, projectName: projects.name })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .leftJoin(parent, eq(parent.id, tasks.parentTaskId))
     .where(and(eq(tasks.assigneeId, userId), ne(tasks.status, "done")))
     .orderBy(sql`${tasks.dueDate} asc nulls last`);
   const past = await db

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addComment, addStep, createDeliverable, createTask, setDeliverableDone, setTaskStatus, toggleStep, updateDeliverable, updateTask } from "@/actions/delivery";
+import { addComment, createDeliverable, createSubtask, createTask, setDeliverableDone, setTaskStatus, updateDeliverable, updateTask } from "@/actions/delivery";
 import { ActionForm, Choices, Field, FORM_GRID, FormButtons, SubmitButton } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
 import { TASK_STATUS_LABEL, TASK_STATUSES, type TaskStatus } from "@/lib/constants";
@@ -129,13 +129,34 @@ export function NewTaskForm({ deliverableId, deliverable, people }: { deliverabl
   );
 }
 
-export function EditTaskForm({ task, people }: { task: { id: string; title: string; description: string | null; assigneeId: string | null; dueDate: string | null }; people: Option[] }) {
+/** Starts from the task's own person and due date. Without `people`, the subtask goes to whoever adds it. */
+export function NewSubtaskForm({ task, people }: { task: { id: string; title: string; assigneeId: string | null; dueDate: string | null }; people?: Option[] }) {
   return (
-    <Dialog trigger="Edit task" title="Edit task">
+    <Dialog trigger="Add subtask" title={`Add a subtask to ${task.title}`} className="btn btn-sm">
+      {(close) => (
+        <ActionForm action={createSubtask} className={FORM_GRID} onDone={close}>
+          <input type="hidden" name="parentTaskId" value={task.id} />
+          <Field label="Subtask" hint={people ? undefined : "It will be yours to do."} wide>
+            <input className="input" name="title" required autoFocus placeholder="e.g. Reset password email" />
+          </Field>
+          {people ? <AssigneeField people={people} defaultValue={task.assigneeId} /> : null}
+          <Field label="Due">
+            <input className="input" type="date" name="dueDate" defaultValue={task.dueDate ?? ""} />
+          </Field>
+          <FormButtons submit="Add subtask" close={close} />
+        </ActionForm>
+      )}
+    </Dialog>
+  );
+}
+
+export function EditTaskForm({ task, people, noun = "task" }: { noun?: "task" | "subtask"; task: { id: string; title: string; description: string | null; assigneeId: string | null; dueDate: string | null }; people: Option[] }) {
+  return (
+    <Dialog trigger={`Edit ${noun}`} title={`Edit ${noun}`}>
       {(close) => (
         <ActionForm action={updateTask} className={FORM_GRID} onDone={close}>
           <input type="hidden" name="id" value={task.id} />
-          <Field label="Task" wide>
+          <Field label={noun === "task" ? "Task" : "Subtask"} wide>
             <input className="input" name="title" defaultValue={task.title} required autoFocus />
           </Field>
           <AssigneeField people={people} defaultValue={task.assigneeId} />
@@ -147,32 +168,6 @@ export function EditTaskForm({ task, people }: { task: { id: string; title: stri
         </ActionForm>
       )}
     </Dialog>
-  );
-}
-
-export function StepToggle({ id, label, done, disabled }: { id: string; label: string; done: boolean; disabled: boolean }) {
-  return (
-    <ActionForm action={toggleStep}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="done" value={done ? "false" : "true"} />
-      <button type="submit" disabled={disabled} className="flex w-full items-center gap-3 py-1 text-left enabled:hover:text-brand disabled:cursor-default pointer-coarse:min-h-11">
-        <span aria-hidden className={`inline-flex size-5 shrink-0 items-center justify-center rounded border text-xs ${done ? "border-brand bg-brand text-white" : "border-muted bg-surface"}`}>
-          {done ? "✓" : ""}
-        </span>
-        <span className={done ? "text-muted line-through" : ""}>{label}</span>
-        <span className="sr-only">{done ? "(done, select to untick)" : "(not done, select to tick)"}</span>
-      </button>
-    </ActionForm>
-  );
-}
-
-export function AddStepForm({ taskId }: { taskId: string }) {
-  return (
-    <ActionForm action={addStep} className="flex gap-2" resetOnSuccess>
-      <input type="hidden" name="taskId" value={taskId} />
-      <input className="input" name="label" placeholder="Add a step" required aria-label="New step" />
-      <SubmitButton className="btn">Add</SubmitButton>
-    </ActionForm>
   );
 }
 

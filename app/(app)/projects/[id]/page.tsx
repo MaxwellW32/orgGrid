@@ -5,7 +5,8 @@ import { History } from "@/components/history";
 import { ProjectEditForm, SowUploadForm } from "@/components/client-forms";
 import { AssignmentEditor, BookForm } from "@/components/staffing-forms";
 import { DeliverableDoneButton, EditDeliverableForm, NewDeliverableForm, NewTaskForm } from "@/components/task-forms";
-import { Due, Empty, Facts, FoldedSection, PageHeader, Progress, ProjectStatusBadge, Section, TaskStatusBadge } from "@/components/ui";
+import { SubtaskLines, TaskLine } from "@/components/task-list";
+import { Due, Empty, Facts, FoldedSection, PageHeader, Progress, ProjectStatusBadge, Section } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
 import { formatDay, formatMoment, today } from "@/lib/dates";
 import { closedTiming } from "@/lib/delivery";
@@ -177,17 +178,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </div>
                     <ul className="divide-y divide-line border-t border-line">
                       {d.tasks.map((t) => (
-                        <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
-                          <div className="min-w-0">
-                            <Link className="link" href={`/tasks/${t.id}`}>
-                              {t.title}
-                            </Link>
-                            <span className="text-sm text-muted"> · {t.assigneeName ?? "nobody yet"}</span>
-                          </div>
-                          <div className="flex items-center gap-3 text-sm">
-                            <Due date={t.dueDate} closed={t.status === "done"} today={day} />
-                            <TaskStatusBadge status={t.status} />
-                          </div>
+                        <li key={t.id} className="px-4 py-2.5">
+                          <TaskLine task={t} today={day} />
+                          <SubtaskLines tasks={t.subtasks} today={day} />
                         </li>
                       ))}
                       {planner && !done ? (
