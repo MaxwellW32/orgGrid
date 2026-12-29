@@ -8,14 +8,14 @@ const headers = { "Cache-Control": "no-store" };
 
 export async function GET() {
   await connection();
-  const release = process.env.ORGGRID_RELEASE_ID ?? null;
+  const release = process.env.PLANHR_RELEASE_ID ?? null;
   try {
     await db.execute(sql`select 1`);
   } catch {
     return Response.json({ ready: false, database: false, release }, { status: 503, headers });
   }
   // The deploy process checks these alongside the PM2 worker list. PIDs stay on the VPS.
-  const healthDir = process.env.ORGGRID_HEALTH_DIR;
+  const healthDir = process.env.PLANHR_HEALTH_DIR;
   if (healthDir && release) {
     try {
       await writeFile(join(healthDir, String(process.pid)), release, { mode: 0o600 });

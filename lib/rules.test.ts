@@ -147,12 +147,12 @@ describe("demo sign-in switch", () => {
   });
   it("needs DEMO_LOGIN=on on a built server", () => {
     expect(demoLoginEnabled({ NODE_ENV: "production", TEST_MODE_SECRET: secret })).toBe(false);
-    expect(demoLoginEnabled({ NODE_ENV: "production", DEMO_LOGIN: "on", ORGGRID_RELEASE_DIR: "/var/www/orggrid-releases/staging/releases/x" })).toBe(true);
+    expect(demoLoginEnabled({ NODE_ENV: "production", DEMO_LOGIN: "on", PLANHR_RELEASE_DIR: "/var/www/planhr-releases/staging/releases/x" })).toBe(true);
   });
   it("is never on in the production release, whatever .env.local says", () => {
     const env = { NODE_ENV: "production", DEMO_LOGIN: "on", TEST_MODE_SECRET: secret };
-    expect(demoLoginEnabled({ ...env, ORGGRID_RELEASE_DIR: "/var/www/orggrid-releases/production/releases/x" })).toBe(false);
-    expect(demoLoginEnabled({ ...env, ORGGRID_RELEASE_ROOT: "/var/www/orggrid-releases/production" })).toBe(false);
-    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: secret, ORGGRID_RELEASE_ROOT: "/var/www/orggrid-releases/production" })).toBe(false);
+    expect(demoLoginEnabled({ ...env, PLANHR_RELEASE_DIR: "/var/www/planhr-releases/production/releases/x" })).toBe(false);
+    expect(demoLoginEnabled({ ...env, PLANHR_RELEASE_ROOT: "/var/www/planhr-releases/production" })).toBe(false);
+    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: secret, PLANHR_RELEASE_ROOT: "/var/www/planhr-releases/production" })).toBe(false);
   });
 });

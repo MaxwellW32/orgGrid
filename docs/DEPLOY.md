@@ -1,23 +1,21 @@
 # Deploying PlanHR
 
-The app was first called orgGrid, and the server's folders, pm2 apps and databases keep that name.
-
 Both copies run on the team VPS, behind nginx, with their own database in the server's Postgres 16.
 
 | | Production | Staging |
 | --- | --- | --- |
 | Branch | `main` | `staging` |
 | Address (`BETTER_AUTH_URL`) | https://planhr.squaremaxtech.com | https://planhr-staging.squaremaxtech.com |
-| Checkout (source and `.env.local`) | `/var/www/orgGrid` | `/var/www/orgGrid-staging` |
-| Builds | `/var/www/orggrid-releases/production` | `/var/www/orggrid-releases/staging` |
-| pm2 app, port | `orggrid`, 3020 | `orggrid-staging`, 3021 |
-| Database | `orggrid_prod` | `orggrid_staging` |
+| Checkout (source and `.env.local`) | `/var/www/planhr` | `/var/www/planhr-staging` |
+| Builds | `/var/www/planhr-releases/production` | `/var/www/planhr-releases/staging` |
+| pm2 app, port | `planhr`, 3020 | `planhr-staging`, 3021 |
+| Database | `planhr_prod` | `planhr_staging` |
 
 ## How a deploy works
 
 A push to `main` or `staging` runs the checks (typecheck, lint, unit tests, build). When they pass, GitHub Actions
 asks the server's deploy gate for that exact commit (`.github/workflows/quality.yml` → `scripts/deploy/remote.sh` →
-`/var/www/orggrid-releases/gate.sh` → `./deploy.sh` in the checkout). The deploy key in GitHub's secrets can run
+`/var/www/planhr-releases/gate.sh` → `./deploy.sh` in the checkout). The deploy key in GitHub's secrets can run
 nothing but that gate.
 
 `./deploy.sh` (`scripts/deploy/release.sh`):
@@ -58,8 +56,8 @@ deploy; then remove the old column in a later commit, which the deploy drops by 
 When that is too much for the change, agree a short window with the team, then on the server:
 
 ```
-cd /var/www/orgGrid-staging     # staging first, then /var/www/orgGrid for production
-pm2 stop orggrid-staging        # the window starts: the site shows nginx's 502 page
+cd /var/www/planhr-staging     # staging first, then /var/www/planhr for production
+pm2 stop planhr-staging        # the window starts: the site shows nginx's 502 page
 npm run db:backup               # a JSON copy of every table in backups/<time>
 git pull && npm ci && npm run db:push    # drizzle-kit asks "rename or new?" — answer rename
 ./deploy.sh                     # builds and starts the new code; the database already matches
@@ -72,50 +70,34 @@ chat.
 
 ```
 ssh <app user>@<server>
-cd /var/www/orgGrid                  # or /var/www/orgGrid-staging
+cd /var/www/planhr                  # or /var/www/planhr-staging
 ./deploy.sh                          # pull and deploy this branch's newest commit
 ./deploy.sh status                   # what each environment runs
 ./deploy.sh rollback                 # put the previous build back
 ./deploy.sh rollback <release>       # or a kept one, by its folder name in releases/
-pm2 logs orggrid --lines 100         # the app's log; deploys log to releases/<env>/shared/logs/deploy.log
+pm2 logs planhr --lines 100         # the app's log; deploys log to releases/<env>/shared/logs/deploy.log
 npm run user:add -- <email> "<Name>" admin    # add a person (or change their role)
 ```
 
 Rolling production back from GitHub: Actions → "Roll back production" → Run workflow.
 
-Changing `.env.local`: edit it in the checkout, then `pm2 reload orggrid` (or `orggrid-staging`). The running
+Changing `.env.local`: edit it in the checkout, then `pm2 reload planhr` (or `planhr-staging`). The running
 build reads it through `releases/<env>/shared/app-env`.
-
-## Moving to the planhr addresses
-
-Until this is done, the app answers on its first addresses, `orggrid.squaremaxtech.com` and
-`orggrid-staging.squaremaxtech.com`. The code works on either: a deploy checks whichever address `BETTER_AUTH_URL`
-names. Staging first, then the same for production (`planhr`, port 3020, `/var/www/orgGrid`, `orggrid`):
-
-1. DNS: an A record for `planhr-staging` with this server's address. The domain's catch-all points at another server, so
-   without its own record the name opens the wrong machine.
-2. Google Cloud console, the app's OAuth client: add `https://planhr-staging.squaremaxtech.com/api/auth/callback/google`
-   to the redirect URIs (keep the old one until the end).
-3. `sudo certify-subdomains.sh add planhr-staging.squaremaxtech.com`, port 3021: the site and its certificate.
-4. In `/var/www/orgGrid-staging/.env.local`: `BETTER_AUTH_URL=https://planhr-staging.squaremaxtech.com`, then
-   `pm2 reload orggrid-staging`. Everyone signs in once more.
-5. In nginx, make the old name's `location /` answer `return 301 https://planhr-staging.squaremaxtech.com$request_uri;`, so
-   old links keep working. Keep its certificate: the staging database is still reached by the old name (below).
 
 ## The staging database from outside (temporary)
 
-Local dev shares the staging database, like Trackwise. For that, since 2026-12-23 the server's Postgres accepts
-**only** `orggrid_staging` on database `orggrid_staging` from anywhere, **only** over SSL (`hostssl` lines at the end
+Local dev shares the staging database, like Trackwise. For that, the server's Postgres accepts
+**only** `planhr_staging` on database `planhr_staging` from anywhere, **only** over SSL (`hostssl` lines at the end
 of `/etc/postgresql/16/main/pg_hba.conf`), and ufw has port 5432 open. Production's database still takes local
-connections only. Postgres serves the Let's Encrypt certificate of orggrid-staging.squaremaxtech.com (copied to
-`/etc/postgresql/16/main/ssl/` and again on every renewal by `/etc/letsencrypt/renewal-hooks/deploy/orggrid-postgres.sh`),
+connections only. Postgres serves the Let's Encrypt certificate of planhr-staging.squaremaxtech.com (copied to
+`/etc/postgresql/16/main/ssl/` and again on every renewal by `/etc/letsencrypt/renewal-hooks/deploy/planhr-postgres.sh`),
 so clients check it with `sslmode=verify-full`:
 
 ```
-DATABASE_URL=postgres://orggrid_staging:<password>@orggrid-staging.squaremaxtech.com:5432/orggrid_staging?sslmode=verify-full
+DATABASE_URL=postgres://planhr_staging:<password>@planhr-staging.squaremaxtech.com:5432/planhr_staging?sslmode=verify-full
 ```
 
-The password is the one in `/var/www/orgGrid-staging/.env.local`. The server's staging app keeps connecting through
+The password is the one in `/var/www/planhr-staging/.env.local`. The server's staging app keeps connecting through
 127.0.0.1.
 
 ### Closing the staging database
@@ -124,20 +106,20 @@ When nobody needs it from outside any more:
 
 ```
 sudo ufw delete allow 5432/tcp
-sudo sed -i '/orggrid_staging from anywhere/,/^hostssl orggrid_staging .*::\/0/d' /etc/postgresql/16/main/pg_hba.conf
+sudo sed -i '/planhr_staging from anywhere/,/^hostssl planhr_staging .*::\/0/d' /etc/postgresql/16/main/pg_hba.conf
 sudo systemctl reload postgresql@16-main
 ```
 
 then point local `.env.local` files back at a local database (`npm run db:local`). Change the staging password
-too if it was shared (`sudo -u postgres psql -c "alter role orggrid_staging password '...'"`, then the same in
-`/var/www/orgGrid-staging/.env.local` and `pm2 reload orggrid-staging`).
+too if it was shared (`sudo -u postgres psql -c "alter role planhr_staging password '...'"`, then the same in
+`/var/www/planhr-staging/.env.local` and `pm2 reload planhr-staging`).
 
 ## Test accounts on staging
 
 With `DEMO_LOGIN=on` in the staging checkout's `.env.local`, the staging login page lists the seeded test accounts
 (Lorna, Hannah, Tommy, Grace, John, Kemar) in a dropdown, one click each. Anyone
 who can open the staging site can use them, admin included, so it stays practice data only. The switch is read from the
-environment file, so after changing it reload the app (`pm2 reload orggrid-staging`). Production never shows it: the
+environment file, so after changing it reload the app (`pm2 reload planhr-staging`). Production never shows it: the
 check looks at the release folder, not only the file.
 
 ## First-time setup (done once)
@@ -146,14 +128,14 @@ check looks at the release folder, not only the file.
    copy it over or run it from a clone). It adds swap, starts Postgres, creates both databases and logins, the folders,
    each `.env.local` with fresh secrets (never printed), and the two https sites. The email becomes the first admin.
 2. Clone into both folders (they already hold `.env.local`, which git ignores):
-   `cd /var/www/orgGrid && git init -b main && git remote add origin git@github-orggrid:MaxwellW32/orgGrid.git && git fetch origin && git checkout -t origin/main`
-   and the same with `staging` in `/var/www/orgGrid-staging`. The server reads the repository with a read-only
-   deploy key (`~/.ssh/config` host `github-orggrid`).
-3. `bash scripts/deploy/prepare-vps.sh production` in `/var/www/orgGrid`, `... staging` in the staging folder. It
+   `cd /var/www/planhr && git init -b main && git remote add origin git@github-planhr:MaxwellW32/<repository>.git && git fetch origin && git checkout -t origin/main`
+   and the same with `staging` in `/var/www/planhr-staging`. The server reads the repository with a read-only
+   deploy key (`~/.ssh/config` host `github-planhr`).
+3. `bash scripts/deploy/prepare-vps.sh production` in `/var/www/planhr`, `... staging` in the staging folder. It
    also installs the deploy gate.
 4. `./deploy.sh` in each folder for the first release. Its schema step creates every table.
 5. GitHub repository secrets: `VPS_HOST` (the server's address), `VPS_USER` (the app user), `VPS_SSH_KEY` (the private half of
    a key used only for deploys), `VPS_HOST_KEY` (the server's `ssh-ed25519 ...` host key). The key's line in
-   `~/.ssh/authorized_keys` starts `command="/var/www/orggrid-releases/gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
+   `~/.ssh/authorized_keys` starts `command="/var/www/planhr-releases/gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
    Environments `production` and `staging` exist on GitHub (Settings → Environments) so their runs are named.
 6. Sign-in needs Google or email set up in each `.env.local` (the commented lines there), then `pm2 reload`.
