@@ -2,9 +2,9 @@
 const { join } = require("node:path");
 
 module.exports = function ecosystem(name, port) {
-  const root = process.env.ORGGRID_RELEASE_ROOT;
-  const release = process.env.ORGGRID_RELEASE_DIR;
-  const instances = Number(process.env.ORGGRID_WORKERS || 2);
+  const root = process.env.PLANHR_RELEASE_ROOT;
+  const release = process.env.PLANHR_RELEASE_DIR;
+  const instances = Number(process.env.PLANHR_WORKERS || 2);
   if (!root || !release || !Number.isInteger(instances) || instances < 1 || instances > 4) {
     throw new Error("Run ./deploy.sh: it sets the release folder and a worker count from 1 to 4.");
   }
@@ -29,10 +29,10 @@ module.exports = function ecosystem(name, port) {
       env: {
         NODE_ENV: "production",
         PORT: String(port),
-        ORGGRID_RELEASE_DIR: release,
-        ORGGRID_RELEASE_ID: process.env.ORGGRID_RELEASE_ID,
-        ORGGRID_HEALTH_DIR: process.env.ORGGRID_HEALTH_DIR,
-        ORGGRID_STATIC_DIR: join(root, "shared/_next/static"),
+        PLANHR_RELEASE_DIR: release,
+        PLANHR_RELEASE_ID: process.env.PLANHR_RELEASE_ID,
+        PLANHR_HEALTH_DIR: process.env.PLANHR_HEALTH_DIR,
+        PLANHR_STATIC_DIR: join(root, "shared/_next/static"),
       },
     }],
   };

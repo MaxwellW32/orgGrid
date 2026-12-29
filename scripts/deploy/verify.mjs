@@ -33,7 +33,7 @@ async function servesAsset(origin, directory) {
     if (!asset) return false;
     const path = join(asset.parentPath, asset.name);
     const url = relative(root, path).split(sep).map(encodeURIComponent).join("/");
-    const response = await fetch(new URL("/orggrid-assets/_next/static/" + url, origin), {
+    const response = await fetch(new URL("/planhr-assets/_next/static/" + url, origin), {
       signal: AbortSignal.timeout(3500), redirect: "error",
     });
     return response.ok && Buffer.from(await response.arrayBuffer()).equals(readFileSync(path));
@@ -48,7 +48,7 @@ function signature(directory, launcher, release, count, healthDir) {
   for (const entry of active) {
     const env = entry.pm2_env;
     if (env.exec_mode !== "cluster_mode" || env.status !== "online" || env.pm_exec_path !== launcher ||
-        setting(env, "ORGGRID_RELEASE_DIR") !== directory || setting(env, "ORGGRID_RELEASE_ID") !== release || entry.pid <= 0) return null;
+        setting(env, "PLANHR_RELEASE_DIR") !== directory || setting(env, "PLANHR_RELEASE_ID") !== release || entry.pid <= 0) return null;
     try {
       if (readlinkSync(`/proc/${entry.pid}/cwd`) !== directory ||
           readFileSync(join(healthDir, String(entry.pid)), "utf8") !== release) return null;
@@ -70,8 +70,8 @@ if (command === "mode") {
   console.log(workers().length);
 } else if (command === "active") {
   for (const entry of processes()) {
-    const directory = setting(entry.pm2_env, "ORGGRID_RELEASE_DIR");
-    const healthDir = setting(entry.pm2_env, "ORGGRID_HEALTH_DIR");
+    const directory = setting(entry.pm2_env, "PLANHR_RELEASE_DIR");
+    const healthDir = setting(entry.pm2_env, "PLANHR_HEALTH_DIR");
     if (directory) console.log(directory);
     if (healthDir) console.log(healthDir);
     if (entry.pid > 0) {

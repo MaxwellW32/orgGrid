@@ -29,7 +29,7 @@ const types: Record<string, string> = {
 export async function GET(_request: Request, { params }: { params: Promise<{ asset: string[] }> }) {
   await connection();
   const { asset: [next, staticPart, ...parts] } = await params;
-  const directory = process.env.ORGGRID_STATIC_DIR;
+  const directory = process.env.PLANHR_STATIC_DIR;
   const missing = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   if (!directory || next !== "_next" || staticPart !== "static" || !parts.length ||
       parts.some((part) => !part || part === "." || part === ".." || /[/\\\u0000]/.test(part))) return missing();

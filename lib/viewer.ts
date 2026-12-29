@@ -27,7 +27,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 export async function requireViewer(): Promise<Viewer> {
   const viewer = await getViewer();
   if (viewer) return viewer;
-  const path = (await headers()).get("x-orggrid-path");
+  const path = (await headers()).get("x-planhr-path");
   if (path === null || path === "" || path.includes("[")) throw new GuardError("unauthorized");
   if (path === "/login" || path.startsWith("/login?")) redirect(path);
   redirect(`/login?callbackUrl=${encodeURIComponent(path)}`);

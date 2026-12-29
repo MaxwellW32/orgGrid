@@ -48,10 +48,10 @@ projects and tasks, their own skills and record).
 
 ## The name
 
-The app is **PlanHR** everywhere a person can see it (`APP_NAME`, `lib/constants.ts`). It was first called orgGrid, and
-that name stays only in the plumbing nobody sees: the GitHub repository, the server's folders, pm2 apps and databases,
-and the `ORGGRID_*` settings. Don't rename those in passing: a deploy finds the running app by them. Bluepeak is the
-company using it.
+The app is **PlanHR** (`APP_NAME`, `lib/constants.ts`): on screen, in the code, and on the server (`planhr`,
+`planhr-staging`). It was first called orgGrid; that name stays in two places only, because people's laptops hold it: the
+practice database's login (`npm run db:local`) and the old test addresses (`@orggrid.test`, `lib/test-mode.ts`).
+Bluepeak is the company using it.
 
 ## Conventions (as in Trackwise)
 

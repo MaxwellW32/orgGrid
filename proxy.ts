@@ -10,10 +10,10 @@ export function proxy(request: NextRequest) {
     else if (path.includes("[")) path = "";
   }
   const headers = new Headers(request.headers);
-  headers.set("x-orggrid-path", path);
+  headers.set("x-planhr-path", path);
   return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
-  matcher: "/((?!api|_next/static|_next/image|orggrid-assets|.*\\..*).*)",
+  matcher: "/((?!api|_next/static|_next/image|planhr-assets|.*\\..*).*)",
 };

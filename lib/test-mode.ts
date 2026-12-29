@@ -49,9 +49,9 @@ export function testModeEnabled(): boolean {
   return process.env.NODE_ENV !== "production" && (process.env.TEST_MODE_SECRET ?? "").length >= 16;
 }
 
-/** The production release runs from /var/www/orggrid-releases/production (deploy.sh sets these, not .env.local). */
+/** The production release runs from /var/www/planhr-releases/production (deploy.sh sets these, not .env.local). */
 function isProductionRelease(env: Record<string, string | undefined>): boolean {
-  return [env.ORGGRID_RELEASE_DIR, env.ORGGRID_RELEASE_ROOT].some((dir) => /[\\/]production([\\/]|$)/.test(dir ?? ""));
+  return [env.PLANHR_RELEASE_DIR, env.PLANHR_RELEASE_ROOT].some((dir) => /[\\/]production([\\/]|$)/.test(dir ?? ""));
 }
 
 /**
