@@ -1,4 +1,4 @@
-export const APP_NAME = "PlanHR";
+export const APP_NAME = "PlanHR"; // the product; the company below is who it was built for
 export const COMPANY_NAME = "Bluepeak"; // one word, one capital letter (brand guidelines)
 
 export const ROLES = ["staff", "manager", "hr", "admin"] as const;

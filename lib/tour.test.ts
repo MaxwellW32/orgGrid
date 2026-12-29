@@ -3,7 +3,7 @@ import { ROLES } from "@/lib/constants";
 import { navFor, type Viewer } from "@/lib/permissions";
 import { tourFor } from "@/lib/tour";
 
-const viewer = (role: Viewer["role"]) => ({ userId: "u1", name: "Test Person", email: "test@orggrid.test", role }) as Viewer;
+const viewer = (role: Viewer["role"]) => ({ userId: "u1", name: "Test Person", email: "test@planhr.test", role }) as Viewer;
 
 describe("first-time walkthrough", () => {
   it("starts at Home and only points at things in that role's menu", () => {

@@ -27,7 +27,7 @@ async function main() {
     writeFileSync(path.join(dir, `${table_name}.json`), JSON.stringify(rows.rows, null, 2));
   }
   console.table(counts);
-  const realUsers = await pool.query<{ n: number }>("select count(*)::int as n from users where email not like '%@orggrid.test'");
+  const realUsers = await pool.query<{ n: number }>("select count(*)::int as n from users where email not like '%.test'");
   console.log(`non-test users: ${realUsers.rows[0]?.n ?? 0}`);
   console.log(`wrote ${tables.rows.length} tables to ${dir}`);
 }

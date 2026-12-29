@@ -1,10 +1,10 @@
 /**
  * Demo data: Bluepeak with about 60 people, 12 running projects across 8 client organizations, and the story from
- * the intake call (Telmid, Tommy, John Brown). Every account is an @orggrid.test address, so nobody gets email.
+ * the intake call (Telmid, Tommy, John Brown). Every account is an @planhr.test address, so nobody gets email.
  *
  *   npm run db:seed            (refuses when the database has any real person in it)
  *
- * It replaces everything in the database's orgGrid tables. Dates are relative to today, so the demo is always fresh.
+ * It replaces everything in the app's tables. Dates are relative to today, so the demo is always fresh.
  */
 import "./load-env";
 import { sql } from "drizzle-orm";
@@ -66,7 +66,7 @@ function email(name: string) {
 }
 
 async function main() {
-  const real = await db.execute<{ n: number }>(sql`select count(*)::int as n from users where email not like ${`%${TEST_EMAIL_DOMAIN}`}`);
+  const real = await db.execute<{ n: number }>(sql`select count(*)::int as n from users where email not like '%.test'`);
   if (Number(real.rows[0]?.n ?? 0) > 0 && !process.argv.includes("--force")) {
     console.error("This database has real people in it. The seed replaces everything, so it stops here.");
     process.exit(1);

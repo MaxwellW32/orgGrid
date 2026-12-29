@@ -1,13 +1,13 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
-import { isTestEmail, TEST_PERSONAS, type TestPersona } from "@/lib/test-mode";
+import { isTestEmail, personaEmails, type TestPersona } from "@/lib/test-mode";
 
 /**
  * A Better Auth session for one of the seeded test personas, written straight into the sessions table, and the
  * cookie that carries it. Used by test mode (/api/test-login) and the demo sign-in (actions/demo-login.ts), which
- * check that they are switched on first (lib/test-mode.ts). Refuses anything but an @orggrid.test account.
+ * check that they are switched on first (lib/test-mode.ts). Refuses anything but a test account.
  */
 
 const COOKIE = "better-auth.session_token";
@@ -35,7 +35,7 @@ export async function createTestSession(persona: TestPersona, { hours, userAgent
   const [user] = await db
     .select({ id: users.id, email: users.email, active: users.active })
     .from(users)
-    .where(eq(users.email, TEST_PERSONAS[persona].email));
+    .where(inArray(users.email, personaEmails(persona)));
   if (!user) return { ok: false, reason: "not_seeded" };
   if (!isTestEmail(user.email)) return { ok: false, reason: "not_test_account" };
   if (!user.active) return { ok: false, reason: "inactive" };

@@ -5,7 +5,7 @@ import type { Role } from "@/lib/constants";
  * in a real browser. It only works when ALL of these hold:
  *   1. this is not a production build (`next start` / pm2 always run as production)
  *   2. TEST_MODE_SECRET is set in .env.local (16+ characters) and the request carries the same value
- *   3. the account is one of the seeded personas below (an @orggrid.test address)
+ *   3. the account is one of the seeded personas below (an @planhr.test address)
  *
  * set up:   npm run db:seed
  * sign in:  /api/test-login?as=<persona>&secret=<TEST_MODE_SECRET>&to=/home
@@ -13,7 +13,9 @@ import type { Role } from "@/lib/constants";
  * No email is ever sent to a .test address (lib/mail).
  */
 
-export const TEST_EMAIL_DOMAIN = "@orggrid.test";
+export const TEST_EMAIL_DOMAIN = "@planhr.test";
+/** From before the app was called PlanHR: a database seeded then still has these, and they keep working. */
+const OLD_TEST_EMAIL_DOMAIN = "@orggrid.test";
 
 type Persona = { email: string; name: string; role: Role; about: string };
 
@@ -30,7 +32,13 @@ export type TestPersona = keyof typeof TEST_PERSONAS;
 export const TEST_PERSONA_NAMES = Object.keys(TEST_PERSONAS) as TestPersona[];
 
 export function isTestEmail(email: string | null | undefined): boolean {
-  return typeof email === "string" && email.toLowerCase().endsWith(TEST_EMAIL_DOMAIN);
+  return typeof email === "string" && [TEST_EMAIL_DOMAIN, OLD_TEST_EMAIL_DOMAIN].some((domain) => email.toLowerCase().endsWith(domain));
+}
+
+/** The addresses a persona may have in the database: today's, then the old one. */
+export function personaEmails(persona: TestPersona): string[] {
+  const { email } = TEST_PERSONAS[persona];
+  return [email, email.replace(TEST_EMAIL_DOMAIN, OLD_TEST_EMAIL_DOMAIN)];
 }
 
 export function isTestPersona(value: string): value is TestPersona {
@@ -51,7 +59,7 @@ function isProductionRelease(env: Record<string, string | undefined>): boolean {
  * role. No secret is typed: whoever can open the page can use it. On when:
  *   - a dev server with TEST_MODE_SECRET set (the same switch as test mode), or
  *   - a built server (staging) with DEMO_LOGIN=on in its .env.local,
- * and never in the production release, whatever its .env.local says. Only the @orggrid.test personas can be signed in.
+ * and never in the production release, whatever its .env.local says. Only the @planhr.test personas can be signed in.
  */
 export function demoLoginEnabled(env: Record<string, string | undefined> = process.env): boolean {
   if (isProductionRelease(env)) return false;

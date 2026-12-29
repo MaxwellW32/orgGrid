@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Nav } from "@/components/nav";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Tour } from "@/components/tour";
-import { APP_NAME, COMPANY_NAME, ROLE_LABEL } from "@/lib/constants";
+import { APP_NAME, ROLE_LABEL } from "@/lib/constants";
 import { navGroups } from "@/lib/permissions";
 import { tourFor } from "@/lib/tour";
 import { requireViewer } from "@/lib/viewer";
@@ -15,9 +15,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Nav
         groups={navGroups(viewer)}
         brand={
-          <Link href="/home" className="flex items-center gap-3 lg:block">
-            <Image src="/bluepeak-logo.svg" alt={COMPANY_NAME} width={121} height={24} unoptimized priority />
-            <span className="font-heading font-semibold lg:mt-2 lg:block">{APP_NAME}</span>
+          <Link href="/home" className="inline-flex items-center gap-2">
+            <Image src="/bluepeak-symbol.svg" alt="" width={24} height={24} unoptimized priority />
+            <span className="h2">{APP_NAME}</span>
           </Link>
         }
         footer={

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# orgGrid deploys. On the VPS, inside a project folder: /var/www/orgGrid is production (branch main),
+# PlanHR deploys (first called orgGrid: the server's folders and pm2 apps keep that name). On the VPS, inside a project folder: /var/www/orgGrid is production (branch main),
 # /var/www/orgGrid-staging is staging (branch staging).
 #
 #   ./deploy.sh                     pull the newest code for this branch, build it, swap it in with no downtime
@@ -62,13 +62,14 @@ fi
 branch=$(git branch --show-current 2>/dev/null || true)
 case $branch in
   main)
-    environment=production app=orggrid port=3020 ecosystem=ecosystem.config.js
-    origin=https://orggrid.squaremaxtech.com ;;
+    environment=production app=orggrid port=3020 ecosystem=ecosystem.config.js ;;
   staging)
-    environment=staging app=orggrid-staging port=3021 ecosystem=ecosystem.staging.config.js
-    origin=https://orggrid-staging.squaremaxtech.com ;;
+    environment=staging app=orggrid-staging port=3021 ecosystem=ecosystem.staging.config.js ;;
   *) die "This folder is on '${branch:-a detached commit}'. Production deploys main, staging deploys staging." ;;
 esac
+# The public address a new build must answer on: the one the app itself uses, so moving it is one line in .env.local.
+origin=$(sed -n 's/^BETTER_AUTH_URL=//p' .env.local 2>/dev/null | tail -n 1 | tr -d "\"' \r") || true
+[[ $origin =~ ^https://[A-Za-z0-9.-]+/?$ ]] || die "BETTER_AUTH_URL in $here/.env.local is not an https address."
 
 if [[ $command == deploy && -z ${ORGGRID_PULLED:-} ]]; then
   git diff --quiet HEAD || die "Files in $here were edited on the server. Deploys take what is on GitHub: put the change through a pull request, then 'git restore .' here."
