@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { senderFor } from "@/lib/mail/config";
-import { isTestEmail, personaEmails } from "@/lib/test-mode";
+import { isTestEmail, TEST_PERSONAS } from "@/lib/test-mode";
 
 describe("the app's name", () => {
   it("is who every email comes from, whatever name EMAIL_FROM carries", () => {
@@ -8,8 +8,9 @@ describe("the app's name", () => {
     expect(senderFor("info@example.com", "other@example.com")).toBe("PlanHR <info@example.com>");
     expect(senderFor(undefined, "account@example.com")).toBe("PlanHR <account@example.com>");
   });
-  it("test accounts seeded before the rename still count as test accounts", () => {
-    for (const email of personaEmails("admin")) expect(isTestEmail(email)).toBe(true);
+  it("test accounts carry it, and only their exact ending counts", () => {
+    for (const { email } of Object.values(TEST_PERSONAS)) expect(isTestEmail(email)).toBe(true);
+    expect(isTestEmail("lorna@orggrid.test")).toBe(false);
     expect(isTestEmail("lorna@planhr.test.example.com")).toBe(false);
   });
 });
