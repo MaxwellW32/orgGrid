@@ -48,10 +48,9 @@ projects and tasks, their own skills and record).
 
 ## The name
 
-The app is **PlanHR** (`APP_NAME`, `lib/constants.ts`): on screen, in the code, and on the server (`planhr`,
-`planhr-staging`). It was first called orgGrid; that name stays in two places only, because people's laptops hold it: the
-practice database's login (`npm run db:local`) and the old test addresses (`@orggrid.test`, `lib/test-mode.ts`).
-Bluepeak is the company using it.
+The app is **PlanHR** (`APP_NAME`, `lib/constants.ts`): on screen, in the code, in every database and on the server.
+**orgGrid** is the team that builds it, not the app. **Bluepeak** is the company using it. The app carried the team's name
+at first; `npm run db:local` still moves a practice database from then to the new name.
 
 ## Conventions (as in Trackwise)
 

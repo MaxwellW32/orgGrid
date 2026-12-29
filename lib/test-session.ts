@@ -1,8 +1,8 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
-import { isTestEmail, personaEmails, type TestPersona } from "@/lib/test-mode";
+import { isTestEmail, TEST_PERSONAS, type TestPersona } from "@/lib/test-mode";
 
 /**
  * A Better Auth session for one of the seeded test personas, written straight into the sessions table, and the
@@ -35,7 +35,7 @@ export async function createTestSession(persona: TestPersona, { hours, userAgent
   const [user] = await db
     .select({ id: users.id, email: users.email, active: users.active })
     .from(users)
-    .where(inArray(users.email, personaEmails(persona)));
+    .where(eq(users.email, TEST_PERSONAS[persona].email));
   if (!user) return { ok: false, reason: "not_seeded" };
   if (!isTestEmail(user.email)) return { ok: false, reason: "not_test_account" };
   if (!user.active) return { ok: false, reason: "inactive" };
