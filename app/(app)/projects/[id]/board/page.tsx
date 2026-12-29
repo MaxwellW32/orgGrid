@@ -29,7 +29,7 @@ export default async function ProjectBoardPage({ params, searchParams }: { param
           { href: `/projects/${id}`, label: project.name },
         ]}
         title="Task board"
-        subtitle={`Every task on ${project.name}, by status.`}
+        subtitle={`Every task and subtask on ${project.name}, by status.`}
       />
       <FilterBar clearHref={person ? `/projects/${id}/board` : null}>
         <label className="col-span-2">

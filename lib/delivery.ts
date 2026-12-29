@@ -14,6 +14,14 @@ export function statusChange(
   return { status: next, startedAt, closedAt: null, dueAtClose: null };
 }
 
+/** Tasks with their subtasks under them. A subtask whose parent isn't in the list (someone else's) stands on its own. */
+export function nestSubtasks<T extends { id: string; parentTaskId: string | null }>(rows: T[]): (T & { subtasks: T[] })[] {
+  const ids = new Set(rows.map((r) => r.id));
+  return rows
+    .filter((r) => r.parentTaskId === null || !ids.has(r.parentTaskId))
+    .map((r) => ({ ...r, subtasks: rows.filter((s) => s.parentTaskId === r.id) }));
+}
+
 export type Timing = "early" | "on_time" | "late" | "no_due";
 
 /** How a closed piece of work did against the due date it had when it closed. */

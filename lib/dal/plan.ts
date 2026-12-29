@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, gte, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { projects, tasks } from "@/db/schema";
 import { overlaps, type Booking } from "@/lib/capacity";
@@ -11,7 +12,7 @@ import { listPeople, type PersonRow } from "@/lib/dal/people";
 // The weekly plan: people down the side, weeks across (the spreadsheet the client keeps today).
 
 /** A task in someone's week: due then, still open from before (this week only), or finished then. */
-export type PlanTask = { id: string; title: string; projectId: string; dueDate: Day | null; status: TaskStatus; state: "overdue" | "due" | "done"; late: boolean };
+export type PlanTask = { id: string; title: string; parentTitle: string | null; projectId: string; dueDate: Day | null; status: TaskStatus; state: "overdue" | "due" | "done"; late: boolean };
 
 export type PlanCell = {
   weekStart: Day;
@@ -25,6 +26,8 @@ export type PlanRow = { person: Pick<PersonRow, "id" | "name" | "title" | "role"
 
 /** `start` is the Monday of the first week shown (this week when left out). */
 export type PlanFilters = { projectId?: string; managerId?: string; skillId?: string; start?: Day; weeks?: number };
+
+const parent = alias(tasks, "parent");
 
 const TASK_ORDER = { overdue: 0, due: 1, done: 2 };
 
@@ -51,6 +54,7 @@ export async function weeklyPlan(filters: PlanFilters = {}): Promise<{ weeks: Da
         .select({
           id: tasks.id,
           title: tasks.title,
+          parentTitle: parent.title,
           projectId: tasks.projectId,
           assigneeId: tasks.assigneeId,
           dueDate: tasks.dueDate,
@@ -59,6 +63,7 @@ export async function weeklyPlan(filters: PlanFilters = {}): Promise<{ weeks: Da
           dueAtClose: tasks.dueAtClose,
         })
         .from(tasks)
+        .leftJoin(parent, eq(parent.id, tasks.parentTaskId))
         .where(
           and(
             inArray(tasks.assigneeId, ids),
@@ -79,10 +84,11 @@ export async function weeklyPlan(filters: PlanFilters = {}): Promise<{ weeks: Da
       const open = mine.flatMap((t) => (t.status !== "done" && t.dueDate !== null && (t.dueDate >= ws || isCurrent) && t.dueDate <= we ? [{ ...t, dueDate: t.dueDate }] : []));
       const closed = mine.filter((t) => t.status === "done" && t.closedAt !== null && dayOf(t.closedAt) >= ws && dayOf(t.closedAt) <= we);
       const shown: PlanTask[] = [
-        ...open.map((t) => ({ id: t.id, title: t.title, projectId: t.projectId, dueDate: t.dueDate, status: t.status, state: t.dueDate < now ? ("overdue" as const) : ("due" as const), late: false })),
+        ...open.map((t) => ({ id: t.id, title: t.title, parentTitle: t.parentTitle, projectId: t.projectId, dueDate: t.dueDate, status: t.status, state: t.dueDate < now ? ("overdue" as const) : ("due" as const), late: false })),
         ...closed.map((t) => ({
           id: t.id,
           title: t.title,
+          parentTitle: t.parentTitle,
           projectId: t.projectId,
           dueDate: t.dueAtClose,
           status: t.status,

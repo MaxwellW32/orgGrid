@@ -13,13 +13,14 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { DELIVERABLE_STATES, PROJECT_STATUSES, REQUEST_STATUSES, ROLES, SKILL_LEVELS, TASK_STATUSES } from "../lib/constants";
 
 // The whole data model. Applied locally with `npm run db:push`; deploys apply additions before the switch and
 // removals after it by themselves (scripts/deploy/schema.ts). Renames stop a deploy: see docs/DEPLOY.md.
 //
-// Organization (a client) → Project (one manager, a team, one SOW) → Deliverables (the SOW checklist) → Tasks.
+// Organization (a client) → Project (one manager, a team, one SOW) → Deliverables (the SOW checklist) → Tasks → Subtasks.
 // People are booked on projects through assignments (dates), never by hours: staff on one project at a time,
 // managers on at most two (lib/capacity.ts).
 
@@ -287,7 +288,10 @@ export const deliverables = pgTable(
   (t) => [index("deliverables_project_idx").on(t.projectId), index("deliverables_owner_idx").on(t.ownerId)],
 );
 
-/** A real piece of work inside a deliverable, with an assignee, a due date and a status. */
+/**
+ * A real piece of work inside a deliverable, with an assignee, a due date and a status. One with a parent is a
+ * subtask: the same thing one level down (a subtask never has subtasks), in its parent's project and deliverable.
+ */
 export const tasks = pgTable(
   "tasks",
   {
@@ -298,6 +302,7 @@ export const tasks = pgTable(
     deliverableId: text("deliverable_id")
       .notNull()
       .references(() => deliverables.id, { onDelete: "cascade" }),
+    parentTaskId: text("parent_task_id").references((): AnyPgColumn => tasks.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description"),
     assigneeId: text("assignee_id").references(() => users.id, { onDelete: "set null" }),
@@ -317,23 +322,8 @@ export const tasks = pgTable(
     index("tasks_project_idx").on(t.projectId),
     index("tasks_deliverable_idx").on(t.deliverableId),
     index("tasks_assignee_idx").on(t.assigneeId),
+    index("tasks_parent_idx").on(t.parentTaskId),
   ],
-);
-
-/** The light checklist inside a task. */
-export const taskSteps = pgTable(
-  "task_steps",
-  {
-    id: id(),
-    taskId: text("task_id")
-      .notNull()
-      .references(() => tasks.id, { onDelete: "cascade" }),
-    label: text("label").notNull(),
-    done: boolean("done").notNull().default(false),
-    position: integer("position").notNull().default(0),
-    createdAt: createdAt(),
-  },
-  (t) => [index("task_steps_task_idx").on(t.taskId)],
 );
 
 export const comments = pgTable(

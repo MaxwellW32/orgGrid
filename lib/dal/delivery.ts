@@ -2,9 +2,10 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { comments, deliverables, organizations, projects, taskSteps, tasks, users } from "@/db/schema";
+import { comments, deliverables, organizations, projects, tasks, users } from "@/db/schema";
 import { GuardError } from "@/lib/action-result";
 import type { DeliverableState, TaskStatus } from "@/lib/constants";
+import { nestSubtasks } from "@/lib/delivery";
 
 export type TaskRow = {
   id: string;
@@ -13,6 +14,9 @@ export type TaskRow = {
   organizationName: string;
   deliverableId: string;
   deliverableTitle: string;
+  /** Set on a subtask: the task it is part of. */
+  parentTaskId: string | null;
+  parentTitle: string | null;
   title: string;
   description: string | null;
   assigneeId: string | null;
@@ -22,12 +26,13 @@ export type TaskRow = {
   blockedReason: string | null;
   closedAt: Date | null;
   dueAtClose: string | null;
-  steps: number;
-  stepsDone: number;
+  subtaskCount: number;
+  subtasksDone: number;
   updatedAt: Date;
 };
 
 const assignee = alias(users, "assignee");
+const parent = alias(tasks, "parent");
 
 const taskSelection = {
   id: tasks.id,
@@ -36,6 +41,8 @@ const taskSelection = {
   organizationName: organizations.name,
   deliverableId: tasks.deliverableId,
   deliverableTitle: deliverables.title,
+  parentTaskId: tasks.parentTaskId,
+  parentTitle: parent.title,
   title: tasks.title,
   description: tasks.description,
   assigneeId: tasks.assigneeId,
@@ -45,8 +52,8 @@ const taskSelection = {
   blockedReason: tasks.blockedReason,
   closedAt: tasks.closedAt,
   dueAtClose: tasks.dueAtClose,
-  steps: sql<number>`(select count(*)::int from ${taskSteps} where ${taskSteps.taskId} = ${tasks}.id)`,
-  stepsDone: sql<number>`(select count(*)::int from ${taskSteps} where ${taskSteps.taskId} = ${tasks}.id and ${taskSteps.done})`,
+  subtaskCount: sql<number>`(select count(*)::int from ${tasks} child where child.parent_task_id = ${tasks}.id)`,
+  subtasksDone: sql<number>`(select count(*)::int from ${tasks} child where child.parent_task_id = ${tasks}.id and child.status = 'done')`,
   updatedAt: tasks.updatedAt,
 };
 
@@ -57,6 +64,7 @@ function baseTasks() {
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(organizations, eq(organizations.id, projects.organizationId))
     .innerJoin(deliverables, eq(deliverables.id, tasks.deliverableId))
+    .leftJoin(parent, eq(parent.id, tasks.parentTaskId))
     .leftJoin(assignee, eq(assignee.id, tasks.assigneeId));
 }
 
@@ -89,7 +97,8 @@ export type DeliverableRow = {
   state: DeliverableState;
   doneAt: Date | null;
   dueAtClose: string | null;
-  tasks: TaskRow[];
+  /** Main tasks only, so progress counts each once; subtasks sit under theirs. */
+  tasks: (TaskRow & { subtasks: TaskRow[] })[];
 };
 
 const owner = alias(users, "owner");
@@ -115,7 +124,7 @@ export async function deliverablesOf(projectIds: string[], opts: { openOnly?: bo
     .orderBy(sql`${deliverables.state} = 'done'`, sql`${deliverables.dueDate} asc nulls last`, asc(deliverables.position), asc(deliverables.createdAt));
   const ids = rows.map((r) => r.id);
   const taskRows = ids.length ? await baseTasks().where(inArray(tasks.deliverableId, ids)).orderBy(...dueOrder) : [];
-  return rows.map((row) => ({ ...row, tasks: taskRows.filter((t) => t.deliverableId === row.id) }));
+  return rows.map((row) => ({ ...row, tasks: nestSubtasks(taskRows.filter((t) => t.deliverableId === row.id)) }));
 }
 
 export async function getDeliverable(id: string) {
@@ -130,8 +139,8 @@ async function deliverablesOf_byId(id: string) {
   return (await deliverablesOf([d.projectId])).filter((row) => row.id === id);
 }
 
-export async function stepsOf(taskId: string) {
-  return db.select().from(taskSteps).where(eq(taskSteps.taskId, taskId)).orderBy(asc(taskSteps.position), asc(taskSteps.createdAt));
+export function subtasksOf(taskId: string): Promise<TaskRow[]> {
+  return baseTasks().where(eq(tasks.parentTaskId, taskId)).orderBy(...dueOrder);
 }
 
 export async function commentsOf(taskId: string) {
