@@ -9,9 +9,12 @@ Trackwise, its reference project.
 - **People and skills**: everyone with a title, department, reporting line and skills at a level (Beginner,
   Intermediate, Expert). An admin adds people (Admin, or `npm run user:add`); only people added may sign in
   (Google or an email link), plus `ADMIN_EMAILS`, who become admins on first sign-in.
-- **Organizations → projects → deliverables → tasks**: HR or an admin adds a client and its projects, names one
+- **Organizations → projects → deliverables → tasks → subtasks**: HR or an admin adds a client and its projects, names one
   manager and uploads the SOW (kept in Postgres, `sow_documents`). The manager breaks the SOW into deliverables, each
-  into tasks with steps, assignees and due dates; a deliverable is ticked delivered once its tasks are done.
+  into tasks with assignees and due dates; a deliverable is ticked delivered once its tasks are done. A big task can be
+  split into subtasks (`tasks.parent_task_id`, one level): tasks in every way, with their own person, date, comments
+  and place in the plan and track record. A task can't be done while a subtask is open, progress counts main tasks
+  only, and the person doing a task can add subtasks for themselves (planners, for anyone on the project).
 - **Capacity is counted in projects, never hours** (`lib/capacity.ts`): staff are on one project at a time,
   managers lead at most two at once, HR and admins are not booked. Hard limits, checked inside the booking's
   transaction behind an advisory lock per person (`lib/dal/bookings.ts`).

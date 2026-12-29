@@ -1,9 +1,9 @@
 "use server";
 
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Tx } from "@/db";
-import { comments, deliverables, taskSteps, tasks } from "@/db/schema";
+import { comments, deliverables, tasks } from "@/db/schema";
 import { GuardError, ok, type ActionResult } from "@/lib/action-result";
 import { LIMITS, TASK_STATUS_LABEL, TASK_STATUSES } from "@/lib/constants";
 import { formatDay } from "@/lib/dates";
@@ -16,7 +16,8 @@ import { requireViewer } from "@/lib/viewer";
 
 // Deliverables (the SOW checklist) and their tasks. The project's manager (and HR, admins) plan them; a task's
 // assignee works on it. A due date set at creation is part of making it; changing it later needs a reason, which
-// goes into the history, so "you told me X" can always be checked.
+// goes into the history, so "you told me X" can always be checked. A subtask is a task with a parent: its parent
+// can't be done while it is open, and both rules lock the parent's row so two people can't get round them at once.
 
 async function planningProject(viewer: Viewer, projectId: string) {
   const loaded = await loadProject(viewer, projectId);
@@ -88,7 +89,7 @@ export async function setDeliverableDone(form: FormData): Promise<ActionResult> 
     const project = await planningProject(viewer, before.projectId);
     await db.transaction(async (tx) => {
       if (done) {
-        const [{ open }] = await tx.select({ open: sql<number>`count(*)::int` }).from(tasks).where(and(eq(tasks.deliverableId, deliverableId), ne(tasks.status, "done")));
+        const [{ open }] = await tx.select({ open: sql<number>`count(*)::int` }).from(tasks).where(and(eq(tasks.deliverableId, deliverableId), isNull(tasks.parentTaskId), ne(tasks.status, "done")));
         if (open > 0) throw new GuardError("conflict", `${open} task(s) under "${before.title}" are still open. Finish them first.`);
         await tx.update(deliverables).set({ state: "done", doneAt: new Date(), doneById: viewer.userId, dueAtClose: before.dueDate }).where(eq(deliverables.id, deliverableId));
       } else {
@@ -133,6 +134,44 @@ export async function createTask(form: FormData): Promise<ActionResult> {
   });
 }
 
+/** Split a task up. Planners give a subtask to anyone on the project; the person doing the task only to themselves. */
+export async function createSubtask(form: FormData): Promise<ActionResult> {
+  const schema = z.object({ parentTaskId: id, title: requiredText(LIMITS.title, "The subtask"), assigneeId: optionalId, dueDate: optionalDay });
+  return formAction("createSubtask", schema, form, async ({ parentTaskId, ...fields }) => {
+    const viewer = await requireViewer();
+    const { task: parent, project, access } = await loadTaskFor(viewer, parentTaskId);
+    if (!canWorkOnTask(viewer, access, parent)) throw new GuardError("forbidden");
+    if (parent.parentTaskId) throw new GuardError("conflict", "A subtask can't have subtasks of its own.");
+    const data = canPlanProject(viewer, access) ? fields : { ...fields, assigneeId: viewer.userId };
+    await db.transaction(async (tx) => {
+      await assertOnProject(tx, project.id, project.managerId, data.assigneeId);
+      const now = await lockTask(tx, parent.id);
+      if (now.status === "done") throw new GuardError("conflict", "This task is done. Reopen it before adding a subtask.");
+      const [row] = await tx
+        .insert(tasks)
+        .values({ ...data, parentTaskId, deliverableId: parent.deliverableId, projectId: project.id, createdById: viewer.userId })
+        .returning({ id: tasks.id });
+      await record(tx, {
+        actorId: viewer.userId,
+        entityType: "task",
+        entityId: row.id,
+        projectId: project.id,
+        action: "created",
+        summary: `Added subtask "${data.title}" to "${parent.title}"`,
+        after: { ...data, parentTaskId },
+      });
+    });
+    return ok(undefined, "Subtask added.");
+  });
+}
+
+/** The task as it is now, held until the transaction ends. */
+async function lockTask(tx: Tx, taskId: string) {
+  const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId)).for("update");
+  if (!task) throw new GuardError("not_found");
+  return task;
+}
+
 async function loadTaskFor(viewer: Viewer, taskId: string, tx: Tx | typeof db = db) {
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
   if (!task) throw new GuardError("not_found");
@@ -168,11 +207,29 @@ export async function setTaskStatus(form: FormData): Promise<ActionResult> {
     if (status === "blocked" && !blockedReason) throw new GuardError("conflict", "Say what is blocking it.");
     const next = statusChange(before, status, new Date());
     await db.transaction(async (tx) => {
+      const top = await lockTask(tx, before.parentTaskId ?? taskId);
+      if (status === "done" && !before.parentTaskId) {
+        const [{ open }] = await tx.select({ open: sql<number>`count(*)::int` }).from(tasks).where(and(eq(tasks.parentTaskId, taskId), ne(tasks.status, "done")));
+        if (open > 0) throw new GuardError("conflict", `Finish the ${open === 1 ? "open subtask" : `${open} open subtasks`} first.`);
+      }
       await tx
         .update(tasks)
         .set({ ...next, blockedReason: status === "blocked" ? blockedReason : null })
         .where(eq(tasks.id, taskId));
-      // Reopening a task under a delivered deliverable opens the deliverable again.
+      // Reopening a subtask opens its task again, and reopening a task opens its delivered deliverable.
+      if (before.parentTaskId && status !== "done" && top.status === "done") {
+        await tx.update(tasks).set(statusChange(top, "in_progress", new Date())).where(eq(tasks.id, top.id));
+        await record(tx, {
+          actorId: viewer.userId,
+          entityType: "task",
+          entityId: top.id,
+          projectId: project.id,
+          action: "status",
+          summary: `Reopened "${top.title}" because its subtask "${before.title}" was reopened`,
+          before: { status: top.status },
+          after: { status: "in_progress" },
+        });
+      }
       if (before.status === "done") {
         await tx.update(deliverables).set({ state: "open", doneAt: null, doneById: null, dueAtClose: null }).where(and(eq(deliverables.id, before.deliverableId), eq(deliverables.state, "done")));
       }
@@ -189,35 +246,6 @@ export async function setTaskStatus(form: FormData): Promise<ActionResult> {
       });
     });
     return ok(undefined, `Moved to ${TASK_STATUS_LABEL[status]}.`);
-  });
-}
-
-export async function addStep(form: FormData): Promise<ActionResult> {
-  return formAction("addStep", z.object({ taskId: id, label: requiredText(LIMITS.title, "The step") }), form, async ({ taskId, label }) => {
-    const viewer = await requireViewer();
-    const { task, project, access } = await loadTaskFor(viewer, taskId);
-    if (!canWorkOnTask(viewer, access, task)) throw new GuardError("forbidden");
-    await db.transaction(async (tx) => {
-      const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${taskSteps.position}), 0) + 1` }).from(taskSteps).where(eq(taskSteps.taskId, taskId));
-      await tx.insert(taskSteps).values({ taskId, label, position: next });
-      await record(tx, { actorId: viewer.userId, entityType: "task", entityId: taskId, projectId: project.id, action: "step_added", summary: `Added step "${label}" to "${task.title}"` });
-    });
-    return ok(undefined);
-  });
-}
-
-export async function toggleStep(form: FormData): Promise<ActionResult> {
-  return formAction("toggleStep", z.object({ id, done: checkbox }), form, async ({ id: stepId, done }) => {
-    const viewer = await requireViewer();
-    const [step] = await db.select().from(taskSteps).where(eq(taskSteps.id, stepId));
-    if (!step) throw new GuardError("not_found");
-    const { task, project, access } = await loadTaskFor(viewer, step.taskId);
-    if (!canWorkOnTask(viewer, access, task)) throw new GuardError("forbidden");
-    await db.transaction(async (tx) => {
-      await tx.update(taskSteps).set({ done }).where(eq(taskSteps.id, stepId));
-      await record(tx, { actorId: viewer.userId, entityType: "task", entityId: task.id, projectId: project.id, action: "step", summary: `${done ? "Ticked" : "Unticked"} step "${step.label}" on "${task.title}"` });
-    });
-    return ok(undefined);
   });
 }
 

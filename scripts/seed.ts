@@ -19,7 +19,6 @@ import {
   sessions,
   skills,
   staffingRequests,
-  taskSteps,
   tasks,
   userSkills,
   users,
@@ -79,7 +78,7 @@ async function main() {
   const at = (d: string, hour = 15) => new Date(`${d}T${String(hour).padStart(2, "0")}:00:00-05:00`);
 
   await db.transaction(async (tx) => {
-    for (const table of [auditLog, comments, taskSteps, tasks, deliverables, staffingRequests, assignments, sessions, projects, organizations, userSkills, skills]) {
+    for (const table of [auditLog, comments, tasks, deliverables, staffingRequests, assignments, sessions, projects, organizations, userSkills, skills]) {
       await tx.delete(table);
     }
     await tx.delete(users);
@@ -254,6 +253,29 @@ async function main() {
               createdAt: at(startDate),
             })
             .returning({ id: tasks.id });
+          // Every deliverable's first task is split up, so the demo shows subtasks in each state.
+          for (const [n, piece] of (i === 0 ? ["First version", "Review and fixes"] : []).entries()) {
+            const pieceDue = addDays(taskDue, n - 1);
+            const pieceStatus: TaskStatus = closedAt || (n === 0 && status === "in_progress") ? "done" : n === 0 ? status : "todo";
+            // Finished by its own due date, and never after the task it is part of.
+            const finished = closedAt ?? at(addDays(pieceDue < day ? pieceDue : day, -1), 14);
+            await tx.insert(tasks).values({
+              projectId: project.id,
+              deliverableId: deliverable.id,
+              parentTaskId: task.id,
+              title: piece,
+              assigneeId: n === 0 ? assignee.id : team[(d + 1) % team.length]!.id,
+              dueDate: pieceDue,
+              status: pieceStatus,
+              blockedReason: pieceStatus === "blocked" ? "Waiting on the client's test environment" : null,
+              startedAt: pieceStatus === "todo" ? null : at(addDays(taskDue, -6)),
+              closedAt: pieceStatus === "done" ? finished : null,
+              dueAtClose: pieceStatus === "done" ? pieceDue : null,
+              position: n,
+              createdById: manager.id,
+              createdAt: at(startDate),
+            });
+          }
           if (closedAt) {
             await tx.insert(auditLog).values({ actorId: assignee.id, entityType: "task", entityId: task.id, projectId: project.id, action: "status", summary: `Moved "${part}" from In progress to Done`, at: closedAt, before: { status: "in_progress" }, after: { status: "done" } });
           }

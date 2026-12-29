@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History } from "@/components/history";
-import { AddStepForm, CommentForm, EditTaskForm, StatusMenu, StepToggle } from "@/components/task-forms";
-import { Due, Facts, FoldedSection, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
+import { CommentForm, EditTaskForm, NewSubtaskForm, StatusMenu } from "@/components/task-forms";
+import { TaskLine } from "@/components/task-list";
+import { Due, Empty, Facts, FoldedSection, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
 import { formatMoment, today } from "@/lib/dates";
 import { closedTiming } from "@/lib/delivery";
 import { historyOf } from "@/lib/dal/audit";
-import { commentsOf, getTask, stepsOf } from "@/lib/dal/delivery";
+import { commentsOf, getTask, subtasksOf } from "@/lib/dal/delivery";
 import { loadProject, projectTeam } from "@/lib/dal/projects";
 import { canPlanProject, canWorkOnTask } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
@@ -24,7 +25,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   };
   const task = await getTask(id).catch(notFoundOnGuard);
   const { project, access } = await loadProject(viewer, task.projectId).catch(notFoundOnGuard);
-  const [steps, comments, history, team] = await Promise.all([stepsOf(id), commentsOf(id), historyOf("task", id), projectTeam([project.id])]);
+  const [subtasks, comments, history, team] = await Promise.all([subtasksOf(id), commentsOf(id), historyOf("task", id), projectTeam([project.id])]);
   const day = today();
   const worker = canWorkOnTask(viewer, access, task);
   const planner = canPlanProject(viewer, access);
@@ -34,7 +35,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   ];
   const timing = task.closedAt ? closedTiming(task.closedAt, task.dueAtClose) : null;
 
-  const stepsDone = steps.filter((s) => s.done).length;
+  const left = subtasks.filter((s) => s.status !== "done").length;
+  const noun = task.parentTaskId ? "subtask" : "task";
+  const canSplit = worker && !task.parentTaskId && task.status !== "done";
 
   return (
     <>
@@ -43,15 +46,16 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           { href: `/organizations/${project.organizationId}`, label: project.organizationName },
           { href: `/projects/${project.id}`, label: project.name },
           { href: `/projects/${project.id}#deliverable-${task.deliverableId}`, label: task.deliverableTitle },
+          ...(task.parentTaskId ? [{ href: `/tasks/${task.parentTaskId}`, label: task.parentTitle ?? "Task" }] : []),
         ]}
-        kind="Task"
+        kind={task.parentTaskId ? "Subtask" : "Task"}
         title={task.title}
         actions={
           <>
             <Link className="btn" href={`/projects/${project.id}/board`}>
               Task board
             </Link>
-            {planner ? <EditTaskForm task={task} people={people} /> : null}
+            {planner ? <EditTaskForm task={task} people={people} noun={noun} /> : null}
           </>
         }
       />
@@ -93,17 +97,26 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               <p className="p-4 whitespace-pre-wrap">{task.description}</p>
             </Section>
           ) : null}
-          <Section title={steps.length ? `Steps (${stepsDone} of ${steps.length} done)` : "Steps"}>
-            {steps.length === 0 ? <p className="px-4 pt-4 text-sm text-muted">{worker ? "Break the task into steps you can tick off." : "No steps."}</p> : null}
-            <ul className="space-y-1 px-4 pt-3 empty:hidden">
-              {steps.map((s) => (
-                <li key={s.id}>
-                  <StepToggle id={s.id} label={s.label} done={s.done} disabled={!worker} />
-                </li>
-              ))}
-            </ul>
-            <div className="p-4">{worker ? <AddStepForm taskId={task.id} /> : null}</div>
-          </Section>
+          {subtasks.length || canSplit ? (
+            <Section
+              title={subtasks.length ? `Subtasks (${subtasks.length - left} of ${subtasks.length} done)` : "Subtasks"}
+              actions={canSplit ? <NewSubtaskForm task={task} people={planner ? people : undefined} /> : null}
+            >
+              {subtasks.length === 0 ? <Empty>Big task? Split it into subtasks, each with its own due date.</Empty> : null}
+              <ul className="divide-y divide-line empty:hidden">
+                {subtasks.map((s) => (
+                  <li key={s.id} className="px-4 py-3">
+                    <TaskLine
+                      task={s}
+                      today={day}
+                      status={canWorkOnTask(viewer, access, s) && s.status !== "done" ? <StatusMenu key={s.status} taskId={s.id} status={s.status} title={s.title} /> : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {left ? <p className="border-t border-line px-4 py-3 text-sm text-muted">This task can be marked done once {left === 1 ? "the open subtask is" : `the ${left} open subtasks are`}.</p> : null}
+            </Section>
+          ) : null}
           <Section title={comments.length ? `Comments (${comments.length})` : "Comments"}>
             {comments.length ? (
               <ol className="divide-y divide-line border-b border-line">
