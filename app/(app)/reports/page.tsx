@@ -3,17 +3,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClientHealthList, WorkLegend, type HealthRow } from "@/components/health";
+import { FinishedChart, HealthByClient } from "@/components/report-charts";
 import { Empty, NameList, PageHeader, Section, StatList, Views } from "@/components/ui";
 import { addDays, formatDay, today } from "@/lib/dates";
 import { runningProjectsHealth } from "@/lib/dal/health";
 import { openableProjects } from "@/lib/dal/projects";
-import { peopleReport, sinceFor } from "@/lib/dal/reports";
+import { finishedWeeks, peopleReport, sinceFor } from "@/lib/dal/reports";
 import { getScope, type ViewerScope } from "@/lib/dal/scope";
 import { troubles, verdict, worstFirst, type Health } from "@/lib/health";
 import { canSeeReports, type Viewer } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Reports" };
+
+/** How far back the chart of finished work goes. */
+const WEEKS = 12;
 
 const RANGES = [
   ["30", "30 days"],
@@ -117,7 +121,7 @@ async function People({ range: key, scope }: { range?: string; scope: ViewerScop
 
 /** Is everything okay, and if not, which project needs help? The worst comes first. */
 async function Projects({ viewer, scope }: { viewer: Viewer; scope: ViewerScope }) {
-  const [all, canOpen] = await Promise.all([runningProjectsHealth(scope), openableProjects(viewer)]);
+  const [all, canOpen, weeks] = await Promise.all([runningProjectsHealth(scope), openableProjects(viewer), finishedWeeks(WEEKS, scope)]);
   const rows = worstFirst(all);
   const day = today();
   const by = (...healths: Health[]) => rows.filter((p) => healths.includes(p.health.health));
@@ -151,6 +155,11 @@ async function Projects({ viewer, scope }: { viewer: Viewer; scope: ViewerScope 
         <StatList label="Delivering within two weeks" value={soon.length} title={`Delivering by ${formatDay(addDays(day, 14))}`}>
           <NameList empty="Nothing is due in the next two weeks." rows={soon.map((p) => ({ ...names([p])[0]!, note: `${p.organizationName} · ${p.health.next!.title}`, fact: formatDay(p.health.next!.dueDate) }))} />
         </StatList>
+      </div>
+      {/* With a client picked, its projects are the list below: a chart of them would say it twice. */}
+      <div className={scope.clientId ? "" : "grid gap-x-6 lg:grid-cols-2"}>
+        {scope.clientId ? null : <HealthByClient rows={rows} canOpen={canOpen} />}
+        <FinishedChart weeks={weeks} />
       </div>
       <Section title={scope.projectId ? "Project" : scope.clientId ? "Projects" : "Projects by client"} actions={<WorkLegend />}>
         <ClientHealthList rows={rows} canOpen={canOpen} />

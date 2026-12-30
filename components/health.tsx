@@ -7,7 +7,7 @@ import { HEALTH_LABEL, healthCount, plural, troubles, type Health, type ProjectH
 
 // How projects are going (lib/health.ts decides). The verdict is always an icon and a word, never a colour alone.
 
-const LOOK: Record<Health, { icon: LucideIcon; badge: string }> = {
+export const HEALTH_LOOK: Record<Health, { icon: LucideIcon; badge: string }> = {
   off_track: { icon: OctagonAlert, badge: "badge-danger" },
   attention: { icon: Clock, badge: "badge-warn" },
   on_track: { icon: CircleCheck, badge: "badge-ok" },
@@ -16,7 +16,7 @@ const LOOK: Record<Health, { icon: LucideIcon; badge: string }> = {
 
 /** `count` is for several projects at once: "2 off track". */
 export function HealthBadge({ health, count }: { health: Health; count?: number }) {
-  const { icon: Icon, badge } = LOOK[health];
+  const { icon: Icon, badge } = HEALTH_LOOK[health];
   return (
     <span className={`badge ${badge}`}>
       <Icon aria-hidden size={14} />

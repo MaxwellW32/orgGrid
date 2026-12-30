@@ -42,7 +42,8 @@ Trackwise, its reference project.
 - **Weekly schedule** (`/plan`): one week at a time with arrows to the others (`?week=`), and the full schedule (`?view=full`) with six
   side by side: Free, On track, At risk, Overdue (always with a text label), filtered by manager and skill.
   A manager's Home shows their own team's week; HR and admins get how every client is doing, the staffing requests and what is due next. A number or status on top opens the people behind it. **Reports**: every client's projects with a
-  verdict (Off track, Needs attention, On track, Not started) and what each one needs doing, worst first; and each person's
+  verdict (Off track, Needs attention, On track, Not started) and what each one needs doing, worst first, under two charts
+  (`components/report-charts.tsx`: a block per project by client, and tasks finished each week, on time and late); and each person's
   track record (on time, late, average days late, CSV). Staff see their own record only. The verdict and the to-dos come
   from `lib/health.ts` (pure, unit-tested); a project's page opens with the same.
 - **History**: every change is in `audit_log` (append-only), with the reason a due date moved (required once a

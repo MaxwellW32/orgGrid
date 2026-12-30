@@ -1,5 +1,5 @@
 import type { TaskStatus } from "@/lib/constants";
-import { daysBetween, dayOf, type Day } from "@/lib/dates";
+import { addDays, daysBetween, dayOf, weekStart, type Day } from "@/lib/dates";
 
 // Delivery rules, pure so they can be tested: the closure snapshot, on-time, and the state a week shows.
 
@@ -105,4 +105,20 @@ export function weekState(input: {
   const soon = daysBetween(input.today, input.weekStart) <= 7;
   if (soon && input.weekEnd >= input.today && input.open.some((t) => t.status === "todo" || t.status === "blocked")) return "at_risk";
   return "on_track";
+}
+
+export type FinishedWeek = { weekStart: Day; onTime: number; late: number; noDue: number };
+
+/** How much was finished in each week, oldest first, ending with this one. A week with nothing finished is there too. */
+export function finishedByWeek(closed: { closedAt: Date; dueAtClose: Day | null }[], today: Day, weeks: number): FinishedWeek[] {
+  const last = weekStart(today);
+  const rows = Array.from({ length: weeks }, (_, i): FinishedWeek => ({ weekStart: addDays(last, (i - weeks + 1) * 7), onTime: 0, late: 0, noDue: 0 }));
+  const of = new Map(rows.map((row) => [row.weekStart, row]));
+  for (const item of closed) {
+    const row = of.get(weekStart(dayOf(item.closedAt)));
+    if (!row) continue;
+    const timing = closedTiming(item.closedAt, item.dueAtClose);
+    row[timing === "late" ? "late" : timing === "no_due" ? "noDue" : "onTime"]++;
+  }
+  return rows;
 }
