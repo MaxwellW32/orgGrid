@@ -80,6 +80,16 @@ export function FoldedSection({ title, children }: { title: ReactNode; children:
         <h2 className="h2">{title}</h2>
         <ChevronDown aria-hidden size={20} className="text-muted group-open:rotate-180" />
       </summary>
+      <div className="border-t border-line has-[>table]:overflow-x-auto">{children}</div>
+    </details>
+  );
+}
+
+/** The rest of a list that was cut off (lib/lists.ts), folded under it. `label` says what: "3 more projects". */
+export function More({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="border-t border-line">
+      <summary className="px-4 py-3 text-sm font-semibold text-muted hover:text-brand">{label}</summary>
       <div className="border-t border-line">{children}</div>
     </details>
   );

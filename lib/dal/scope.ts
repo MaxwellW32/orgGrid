@@ -1,9 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { projectsHealth } from "@/lib/dal/health";
 import { listOrganizations, visibleProjects } from "@/lib/dal/projects";
-import type { Health } from "@/lib/health";
 import { canManageClients, canPickScope, type Viewer } from "@/lib/permissions";
 import { EVERYTHING, parseScopeCookie, SCOPE_COOKIE, validScope, type Scope } from "@/lib/scope";
 
@@ -28,19 +26,14 @@ export const getScope = cache(async (viewer: Viewer): Promise<ViewerScope> => {
   return { ...scope, clientName, projectName, label: [clientName, projectName].filter(Boolean).join(" · ") || null };
 });
 
-export type ClientChoice = { id: string; name: string; projects: number; offTrack: number };
-export type ProjectChoice = { id: string; name: string; organizationId: string; clientName: string; health: Health };
+export type ClientChoice = { id: string; name: string; projects: number };
+export type ProjectChoice = { id: string; name: string; organizationId: string; clientName: string };
 
-/** The two lists in the pickers, with how each project is going. */
+/** The two lists in the pickers: names to choose from, nothing about how it goes. */
 export async function pickerChoices(viewer: Viewer): Promise<{ clients: ClientChoice[]; projects: ProjectChoice[] }> {
   const { clients, projects } = await pickable(viewer);
-  const health = await projectsHealth(projects);
-  const rows = projects.map((p) => ({ id: p.id, name: p.name, organizationId: p.organizationId, clientName: p.organizationName, health: health.get(p.id)!.health }));
   return {
-    projects: rows,
-    clients: clients.map((c) => {
-      const theirs = rows.filter((p) => p.organizationId === c.id);
-      return { ...c, projects: theirs.length, offTrack: theirs.filter((p) => p.health === "off_track").length };
-    }),
+    projects: projects.map((p) => ({ id: p.id, name: p.name, organizationId: p.organizationId, clientName: p.organizationName })),
+    clients: clients.map((c) => ({ ...c, projects: projects.filter((p) => p.organizationId === c.id).length })),
   };
 }

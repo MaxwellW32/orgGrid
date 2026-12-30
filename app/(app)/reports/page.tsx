@@ -162,7 +162,7 @@ async function Projects({ viewer, scope }: { viewer: Viewer; scope: ViewerScope 
         <FinishedChart weeks={weeks} />
       </div>
       <Section title={scope.projectId ? "Project" : scope.clientId ? "Projects" : "Projects by client"} actions={<WorkLegend />}>
-        <ClientHealthList rows={rows} canOpen={canOpen} />
+        <ClientHealthList rows={rows} canOpen={canOpen} all={Boolean(scope.clientId)} />
       </Section>
       <p className="card px-4 py-3 text-xs text-muted">Off track: a deliverable is late, a task is blocked, or the end date has passed. Needs attention: a task is late, or there is no manager, team or plan yet.</p>
     </>

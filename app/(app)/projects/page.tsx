@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Empty, LinkIf, PageHeader, Progress, ProjectStatusBadge, Section, Views } from "@/components/ui";
+import { Empty, FoldedSection, LinkIf, PageHeader, Progress, ProjectStatusBadge, Section, Views } from "@/components/ui";
 import { listProjects, openableProjects, projectProgress } from "@/lib/dal/projects";
 import { getScope } from "@/lib/dal/scope";
+import { plural } from "@/lib/health";
 import { canManageClients } from "@/lib/permissions";
 import { PROJECT_SORTS, sortFrom, sortProjects } from "@/lib/project-sort";
 import { inScope } from "@/lib/scope";
@@ -26,6 +27,50 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const projects = sortProjects(all, sort, dir);
   const Arrow = dir === "asc" ? ArrowUp : ArrowDown;
   const ariaSort = (key: string) => (key === sort ? (dir === "asc" ? "ascending" : "descending") : undefined);
+  // Finished projects only ever pile up, so they are folded under the running ones.
+  const running = projects.filter((p) => p.status !== "closed");
+  const finished = projects.filter((p) => p.status === "closed");
+  const table = (rows: typeof projects) => (
+    <table className="table table-stack">
+      <thead>
+        <tr>
+          <th aria-sort={ariaSort("name")}>Project</th>
+          <th aria-sort={ariaSort("manager")}>Manager</th>
+          {clientId ? null : <th aria-sort={ariaSort("client")}>Client</th>}
+          <th aria-sort={ariaSort("status")}>Status</th>
+          <th>Deliverables</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p) => {
+          const pr = progress.get(p.id)!;
+          return (
+            <tr key={p.id}>
+              <td>
+                <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
+                  {p.name}
+                </LinkIf>
+              </td>
+              <td data-label="Manager">{p.managerName ?? <span className="text-muted">None yet</span>}</td>
+              {clientId ? null : (
+                <td data-label="Client">
+                  <Link className="hover:text-brand hover:underline" href={`/organizations/${p.organizationId}`}>
+                    {p.organizationName}
+                  </Link>
+                </td>
+              )}
+              <td data-label="Status">
+                <ProjectStatusBadge status={p.status} />
+              </td>
+              <td data-label="Deliverables">
+                <Progress done={pr.deliverablesDone} total={pr.deliverables} noun="deliverables" />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
   return (
     <>
       <PageHeader
@@ -41,7 +86,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         }
       />
       <Section
-        title={`${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
+        title={plural(running.length, "running project")}
         actions={
           <>
             <span className="text-sm text-muted">Sort by</span>
@@ -65,50 +110,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           </>
         }
       >
-        {projects.length === 0 ? (
-          <Empty>{clientName ? `${clientName} has no projects yet.` : "No projects yet. HR adds them from a client's page."}</Empty>
+        {running.length === 0 ? (
+          <Empty>{finished.length ? "No running projects." : clientName ? `${clientName} has no projects yet.` : "No projects yet. HR adds them from a client's page."}</Empty>
         ) : (
-          <table className="table table-stack">
-            <thead>
-              <tr>
-                <th aria-sort={ariaSort("name")}>Project</th>
-                <th aria-sort={ariaSort("manager")}>Manager</th>
-                {clientId ? null : <th aria-sort={ariaSort("client")}>Client</th>}
-                <th aria-sort={ariaSort("status")}>Status</th>
-                <th>Deliverables</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p) => {
-                const pr = progress.get(p.id)!;
-                return (
-                  <tr key={p.id}>
-                    <td>
-                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
-                        {p.name}
-                      </LinkIf>
-                    </td>
-                    <td data-label="Manager">{p.managerName ?? <span className="text-muted">None yet</span>}</td>
-                    {clientId ? null : (
-                      <td data-label="Client">
-                        <Link className="hover:text-brand hover:underline" href={`/organizations/${p.organizationId}`}>
-                          {p.organizationName}
-                        </Link>
-                      </td>
-                    )}
-                    <td data-label="Status">
-                      <ProjectStatusBadge status={p.status} />
-                    </td>
-                    <td data-label="Deliverables">
-                      <Progress done={pr.deliverablesDone} total={pr.deliverables} noun="deliverables" />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          table(running)
         )}
       </Section>
+      {finished.length ? <FoldedSection title={`Finished projects (${finished.length})`}>{table(finished)}</FoldedSection> : null}
     </>
   );
 }

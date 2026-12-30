@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Empty, Kind, LinkIf, PageHeader, Views } from "@/components/ui";
+import { Empty, Kind, LinkIf, More, PageHeader, Views } from "@/components/ui";
 import { COMPANY_NAME } from "@/lib/constants";
 import { listPeople, type PersonRow } from "@/lib/dal/people";
-import { allProjectsForChart, openableProjects, projectTeam } from "@/lib/dal/projects";
+import { allProjectsForChart, openableProjects, projectTeam, type ProjectRow } from "@/lib/dal/projects";
 import type { Viewer } from "@/lib/permissions";
+import { plural } from "@/lib/health";
+import { cutOff } from "@/lib/lists";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Org chart" };
@@ -37,6 +39,8 @@ export default async function OrgChartPage({ searchParams }: { searchParams: Pro
 
 const personLink = "font-semibold hover:text-brand hover:underline";
 
+const PROJECTS_SHOWN = 4;
+
 async function ByClient({ viewer }: { viewer: Viewer }) {
   const projects = await allProjectsForChart();
   const [teams, canOpen] = await Promise.all([projectTeam(projects.map((p) => p.id)), openableProjects(viewer)]);
@@ -48,9 +52,47 @@ async function ByClient({ viewer }: { viewer: Viewer }) {
       </div>
     );
   }
+  const line = (p: ProjectRow) => {
+    const team = (teams.get(p.id) ?? []).filter((m) => m.current);
+    return (
+      <div key={p.id} className="grid gap-x-8 gap-y-3 p-4 md:grid-cols-[1fr_12rem_2fr]">
+        <div>
+          <Kind>Project</Kind>
+          <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
+            {p.name}
+          </LinkIf>
+        </div>
+        <div>
+          <Kind>Manager</Kind>
+          {p.managerId ? (
+            <Link className={personLink} href={`/people/${p.managerId}`}>
+              {p.managerName}
+            </Link>
+          ) : (
+            <span className="text-muted">None yet</span>
+          )}
+        </div>
+        <div>
+          <Kind>Team{team.length ? ` (${team.length})` : ""}</Kind>
+          {team.length === 0 ? <span className="text-muted">Nobody yet</span> : null}
+          <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            {team.map((m) => (
+              <li key={m.assignmentId}>
+                <Link className={personLink} href={`/people/${m.userId}`}>
+                  {m.name}
+                </Link>
+                <span className="block text-sm text-muted">{m.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  };
+  const clients = orgs.map(([id, name]) => ({ id, name, ...cutOff(projects.filter((p) => p.organizationId === id), PROJECTS_SHOWN) }));
   return (
     <div className="space-y-6">
-      {orgs.map(([orgId, orgName]) => (
+      {clients.map(({ id: orgId, name: orgName, shown, rest }) => (
         <section key={orgId} className="card overflow-hidden">
           <div className="flex items-center gap-4 border-b border-line px-4 py-3">
             <Image src="/bluepeak-symbol.svg" alt="" width={28} height={28} unoptimized className="shrink-0" />
@@ -63,47 +105,12 @@ async function ByClient({ viewer }: { viewer: Viewer }) {
               </h2>
             </div>
           </div>
-          <div className="divide-y divide-line">
-            {projects
-              .filter((p) => p.organizationId === orgId)
-              .map((p) => {
-                const team = (teams.get(p.id) ?? []).filter((m) => m.current);
-                return (
-                  <div key={p.id} className="grid gap-x-8 gap-y-3 p-4 md:grid-cols-[1fr_12rem_2fr]">
-                    <div>
-                      <Kind>Project</Kind>
-                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
-                        {p.name}
-                      </LinkIf>
-                    </div>
-                    <div>
-                      <Kind>Manager</Kind>
-                      {p.managerId ? (
-                        <Link className={personLink} href={`/people/${p.managerId}`}>
-                          {p.managerName}
-                        </Link>
-                      ) : (
-                        <span className="text-muted">None yet</span>
-                      )}
-                    </div>
-                    <div>
-                      <Kind>Team{team.length ? ` (${team.length})` : ""}</Kind>
-                      {team.length === 0 ? <span className="text-muted">Nobody yet</span> : null}
-                      <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                        {team.map((m) => (
-                          <li key={m.assignmentId}>
-                            <Link className={personLink} href={`/people/${m.userId}`}>
-                              {m.name}
-                            </Link>
-                            <span className="block text-sm text-muted">{m.title}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
+          <div className="divide-y divide-line">{shown.map(line)}</div>
+          {rest.length ? (
+            <More label={plural(rest.length, "more project")}>
+              <div className="divide-y divide-line">{rest.map(line)}</div>
+            </More>
+          ) : null}
         </section>
       ))}
     </div>
