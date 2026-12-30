@@ -41,6 +41,9 @@ projects and tasks, their own skills and record).
 - Build screens from `components/ui.tsx` (`PageHeader` with crumbs, `Section`, `Facts`, `StatList`, `FilterBar`,
   `Views`, `LinkIf`), `components/dialog.tsx` (every add and edit form opens in one) and `components/action-form.tsx`
   (`Field`, `FormButtons`). A wide table gets `table-stack` and `data-label` on its cells, which makes it cards on a phone.
+- Work is listed one way everywhere (`components/task-list.tsx` `TaskTree`): what it is, then person, due and status in the same
+  columns, with lines joining a subtask to its task. A project's deliverables are one continuous list on top of it
+  (`components/deliverable-list.tsx`): names in bold, delivered ones folded, a task's status changed right in the row.
 - On screen a client is a "client", never an "organization". Link to a project or task only where the viewer may open it:
   `openableProjects(viewer)` with `LinkIf`.
 - The first-time walkthrough is `lib/tour.ts` (the words, one step per menu item) and `components/tour.tsx`. It opens
