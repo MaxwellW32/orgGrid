@@ -10,7 +10,7 @@ import { closedTiming, trackRecord, type Timing, type TrackRecord } from "@/lib/
 const parent = alias(tasks, "parent");
 
 // Reports: each engineer's track record (on time against the due date a task had when it closed, so later edits
-// never change it), and each project's deliverables done against due.
+// never change it). How projects are going is lib/dal/health.ts.
 
 export type PersonReportRow = TrackRecord & {
   id: string;
@@ -127,41 +127,6 @@ export async function personReport(userId: string): Promise<PersonReport> {
     openTasks: open.map((t) => ({ ...t, overdue: t.dueDate !== null && t.dueDate < day })),
     pastProjects: past,
   };
-}
-
-export type ProjectReportRow = {
-  id: string;
-  name: string;
-  organizationName: string;
-  managerName: string | null;
-  deliverables: number;
-  done: number;
-  doneOnTime: number;
-  dueByNow: number;
-  overdue: number;
-};
-
-export async function projectsReport(): Promise<ProjectReportRow[]> {
-  const day = today();
-  return db
-    .select({
-      id: projects.id,
-      name: projects.name,
-      organizationName: organizations.name,
-      managerName: users.name,
-      deliverables: sql<number>`count(${deliverables.id})::int`,
-      done: sql<number>`count(${deliverables.id}) filter (where ${deliverables.state} = 'done')::int`,
-      doneOnTime: sql<number>`count(${deliverables.id}) filter (where ${deliverables.state} = 'done' and (${deliverables.dueAtClose} is null or (${deliverables.doneAt} at time zone 'America/Jamaica')::date <= ${deliverables.dueAtClose}))::int`,
-      dueByNow: sql<number>`count(${deliverables.id}) filter (where ${deliverables.dueDate} <= ${day})::int`,
-      overdue: sql<number>`count(${deliverables.id}) filter (where ${deliverables.state} = 'open' and ${deliverables.dueDate} < ${day})::int`,
-    })
-    .from(projects)
-    .innerJoin(organizations, eq(organizations.id, projects.organizationId))
-    .leftJoin(users, eq(users.id, projects.managerId))
-    .leftJoin(deliverables, eq(deliverables.projectId, projects.id))
-    .where(ne(projects.status, "closed"))
-    .groupBy(projects.id, organizations.name, users.name)
-    .orderBy(asc(organizations.name), asc(projects.name));
 }
 
 export function sinceFor(range: string | undefined): { since: Day | null; label: string; key: string } {

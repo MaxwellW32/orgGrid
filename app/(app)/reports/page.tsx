@@ -1,9 +1,14 @@
+import { CircleCheck, OctagonAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Empty, LinkIf, PageHeader, Section, Views } from "@/components/ui";
+import { ClientHealthList, WorkLegend, type HealthRow } from "@/components/health";
+import { Empty, NameList, PageHeader, Section, StatList, Views } from "@/components/ui";
+import { addDays, formatDay, today } from "@/lib/dates";
+import { runningProjectsHealth } from "@/lib/dal/health";
 import { openableProjects } from "@/lib/dal/projects";
-import { peopleReport, projectsReport, sinceFor } from "@/lib/dal/reports";
+import { peopleReport, sinceFor } from "@/lib/dal/reports";
+import { troubles, verdict, worstFirst, type Health } from "@/lib/health";
 import { canSeeReports, type Viewer } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
@@ -20,23 +25,23 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const viewer = await requireViewer();
   if (!canSeeReports(viewer)) redirect(`/reports/people/${viewer.userId}`);
   const params = await searchParams;
-  const byProject = params.view === "projects";
+  const byPerson = params.view === "people";
   return (
     <>
       <PageHeader
         title="Reports"
-        subtitle={byProject ? "Running projects: what was promised, delivered and is overdue." : "Whether people finish on time, by the due date a task had when it was finished."}
+        subtitle={byPerson ? "Whether people finish on time, by the due date a task had when it was finished." : "How every client's projects are going, and what the ones in trouble need."}
         actions={
           <Views
             label="Report"
             items={[
-              { href: "/reports", label: "People", active: !byProject },
-              { href: "/reports?view=projects", label: "Projects", active: byProject },
+              { href: "/reports", label: "Projects", active: !byPerson },
+              { href: "/reports?view=people", label: "People", active: byPerson },
             ]}
           />
         }
       />
-      {byProject ? <Projects viewer={viewer} /> : <People range={params.range} />}
+      {byPerson ? <People range={params.range} /> : <Projects viewer={viewer} />}
     </>
   );
 }
@@ -51,7 +56,7 @@ async function People({ range: key }: { range?: string }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Views label="Period" items={RANGES.map(([k, label]) => ({ href: `/reports?range=${k}`, label, active: range.key === k }))} />
+        <Views label="Period" items={RANGES.map(([k, label]) => ({ href: `/reports?view=people&range=${k}`, label, active: range.key === k }))} />
         <a className="btn" href={`/api/reports/people?range=${range.key}`}>
           Download CSV
         </a>
@@ -107,46 +112,47 @@ async function People({ range: key }: { range?: string }) {
   );
 }
 
+/** Is everything okay, and if not, which project needs help? The worst comes first. */
 async function Projects({ viewer }: { viewer: Viewer }) {
-  const [projects, canOpen] = await Promise.all([projectsReport(), openableProjects(viewer)]);
-  return (
-    <Section title={`${projects.length} running ${projects.length === 1 ? "project" : "projects"}`}>
-      {projects.length === 0 ? (
+  const [all, canOpen] = await Promise.all([runningProjectsHealth(), openableProjects(viewer)]);
+  const rows = worstFirst(all);
+  const day = today();
+  const by = (...healths: Health[]) => rows.filter((p) => healths.includes(p.health.health));
+  const soon = rows.filter((p) => p.health.next && p.health.next.dueDate <= addDays(day, 14)).sort((a, b) => a.health.next!.dueDate.localeCompare(b.health.next!.dueDate));
+  const fine = by("off_track", "attention").length === 0;
+  const names = (list: HealthRow[]) =>
+    list.map((p) => ({ key: p.id, href: canOpen(p.id) ? `/projects/${p.id}` : `/organizations/${p.organizationId}`, name: p.name, note: p.organizationName, fact: <span className="text-muted">{troubles(p.health) || p.managerName}</span> }));
+  if (rows.length === 0) {
+    return (
+      <div className="card">
         <Empty>No running projects.</Empty>
-      ) : (
-        <table className="table table-stack">
-          <thead>
-            <tr>
-              <th>Project</th>
-              <th>Client</th>
-              <th>Manager</th>
-              <th>Deliverables</th>
-              <th>Due by today</th>
-              <th>Delivered</th>
-              <th>On time</th>
-              <th>Overdue</th>
-            </tr>
-          </thead>
-          <tbody>
-            {projects.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
-                    {p.name}
-                  </LinkIf>
-                </td>
-                <td data-label="Client">{p.organizationName}</td>
-                <td data-label="Manager">{p.managerName ?? "None yet"}</td>
-                <td data-label="Deliverables">{p.deliverables}</td>
-                <td data-label="Due by today">{p.dueByNow}</td>
-                <td data-label="Delivered">{p.done}</td>
-                <td data-label="On time">{p.doneOnTime}</td>
-                <td data-label="Overdue">{p.overdue ? <span className="font-semibold whitespace-nowrap text-danger">{p.overdue}</span> : "None"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p role="status" className={`mb-4 flex items-center gap-3 rounded-lg px-4 py-3 font-semibold ${fine ? "bg-ok-soft text-ok" : by("off_track").length ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
+        {fine ? <CircleCheck aria-hidden size={24} className="shrink-0" /> : <OctagonAlert aria-hidden size={24} className="shrink-0" />}
+        {verdict(rows.map((p) => p.health.health))}
+      </p>
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatList label="Off track" value={by("off_track").length} tone={by("off_track").length ? "danger" : undefined} title="Off track">
+          <NameList empty="Nothing is off track." rows={names(by("off_track"))} />
+        </StatList>
+        <StatList label="Need attention" value={by("attention").length} tone={by("attention").length ? "warn" : undefined} title="Need attention">
+          <NameList empty="Nothing needs attention." rows={names(by("attention"))} />
+        </StatList>
+        <StatList label="On track" value={by("on_track").length} title="On track">
+          <NameList empty="No project is on track." rows={names(by("on_track"))} />
+        </StatList>
+        <StatList label="Delivering within two weeks" value={soon.length} title={`Delivering by ${formatDay(addDays(day, 14))}`}>
+          <NameList empty="Nothing is due in the next two weeks." rows={soon.map((p) => ({ ...names([p])[0]!, note: `${p.organizationName} · ${p.health.next!.title}`, fact: formatDay(p.health.next!.dueDate) }))} />
+        </StatList>
+      </div>
+      <Section title="Projects by client" actions={<WorkLegend />}>
+        <ClientHealthList rows={rows} canOpen={canOpen} />
+      </Section>
+      <p className="text-xs text-muted">Off track: a deliverable is late, a task is blocked, or the end date has passed. Needs attention: a task is late, or there is no manager, team or plan yet.</p>
+    </>
   );
 }

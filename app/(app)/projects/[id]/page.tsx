@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { HealthCard } from "@/components/health";
 import { History } from "@/components/history";
 import { ProjectEditForm, SowUploadForm } from "@/components/client-forms";
 import { AssignmentEditor, BookForm } from "@/components/staffing-forms";
@@ -11,6 +12,7 @@ import { GuardError } from "@/lib/action-result";
 import { formatDay, formatMoment, today } from "@/lib/dates";
 import { historyOfProject } from "@/lib/dal/audit";
 import { deliverablesOf } from "@/lib/dal/delivery";
+import { projectsHealth } from "@/lib/dal/health";
 import { listPeople } from "@/lib/dal/people";
 import { currentSow, loadProject, managers, projectProgress, projectTeam } from "@/lib/dal/projects";
 import { canManageClients, canPlanProject, canRequestStaff, canStaff, canWorkOnTask } from "@/lib/permissions";
@@ -30,6 +32,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const [teamMap, progressMap, list, sow, history] = await Promise.all([projectTeam([id]), projectProgress([id]), deliverablesOf([id]), currentSow(id), historyOfProject(id, 60)]);
   const team = teamMap.get(id) ?? [];
   const progress = progressMap.get(id)!;
+  const health = project.status === "closed" ? null : (await projectsHealth([project])).get(id)!;
   const planner = canPlanProject(viewer, access);
   const staffer = canStaff(viewer);
   const onProject = [
@@ -81,6 +84,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </>
         }
       />
+      {health ? <HealthCard projectId={id} health={health} /> : null}
 
       <div className="grid items-start gap-x-6 lg:grid-cols-[1fr_17rem] lg:grid-rows-[auto_1fr]">
         {/* On a phone: what it is, what it delivers, then who is on it. */}
