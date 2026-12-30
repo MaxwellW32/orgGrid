@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NewPersonForm } from "@/components/client-forms";
 import { FilterBar, PageHeader, Section } from "@/components/ui";
+import { aiEngine } from "@/lib/ai/engine";
 import { ROLE_LABEL } from "@/lib/constants";
 import { listPeople, peopleOptions } from "@/lib/dal/people";
 import { canAdminister } from "@/lib/permissions";
@@ -15,6 +16,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!canAdminister(viewer)) notFound();
   const q = (await searchParams).q?.trim() || undefined;
   const [people, options] = await Promise.all([listPeople({ includeInactive: true, q }), peopleOptions()]);
+  const ai = aiEngine();
   const left = people.filter((p) => !p.active).length;
   return (
     <>
@@ -69,6 +71,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </Section>
+      {/* Which of the two ways is on, for whoever sets the app up (lib/ai/engine.ts). */}
+      <p className="card card-pad text-sm text-muted">
+        <strong className="text-ink">AI suggestions:</strong> {ai === null ? "off. Projects are planned by hand." : ai.via === "local" ? `on, through Claude on this computer (${ai.model}). For trying out only.` : `on, through Anthropic's API (${ai.model}).`}
+      </p>
     </>
   );
 }

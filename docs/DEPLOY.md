@@ -84,6 +84,13 @@ Rolling production back from GitHub: Actions → "Roll back production" → Run 
 Changing `.env.local`: edit it in the checkout, then `pm2 reload planhr` (or `planhr-staging`). The running
 build reads it through `releases/<env>/shared/app-env`.
 
+## Turning AI suggestions on
+
+They are off on a server until its `.env.local` has a key. Make one at https://platform.claude.com, add
+`ANTHROPIC_API_KEY=…` in the checkout (staging first, with a spending limit on the key), then `pm2 reload`. The Admin page
+says which way is on. `LOCAL_CLAUDE` does nothing in a release: it is for a laptop, on its owner's own plan.
+The default model, Claude Opus 5.6, needs the account to allow 30-day data retention.
+
 ## The staging database from outside (temporary)
 
 Laptops use a practice database of their own (`npm run dev`), so nobody needs this for everyday work. It was opened

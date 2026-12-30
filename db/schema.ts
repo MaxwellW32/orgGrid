@@ -209,10 +209,33 @@ export const sowDocuments = pgTable(
     mimeType: text("mime_type").notNull(),
     size: integer("size").notNull(),
     data: bytea("data").notNull(),
+    /** What it says, read from the file or pasted, so AI can read it and people can check it. Null until it is read. */
+    text: text("text"),
     uploadedById: text("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [index("sow_documents_project_idx").on(t.projectId)],
+);
+
+/**
+ * What AI suggested for a project and nobody has added or skipped yet, so a plan can be made a bit at a time. One per
+ * project, kind and target (a deliverable or task, "" for the whole project). lib/ai/plan.ts has the shapes.
+ */
+export const aiDrafts = pgTable(
+  "ai_drafts",
+  {
+    id: id(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    targetId: text("target_id").notNull().default(""),
+    payload: jsonb("payload").notNull(),
+    createdById: text("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("ai_drafts_target_idx").on(t.projectId, t.kind, t.targetId)],
 );
 
 /** A person booked on a project from one day to another (end null: until the project ends). */

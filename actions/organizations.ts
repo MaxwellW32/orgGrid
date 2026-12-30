@@ -1,15 +1,17 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { organizations, projects, sowDocuments } from "@/db/schema";
 import { GuardError, ok, type ActionResult } from "@/lib/action-result";
 import { LIMITS, type ProjectStatus } from "@/lib/constants";
 import { diff, record } from "@/lib/dal/audit";
 import { assertCapacity } from "@/lib/dal/bookings";
+import { PASTED_SOW } from "@/lib/dal/planning";
 import { formAction, id, optionalDay, optionalId, optionalText, requiredDay, requiredText } from "@/lib/forms";
 import { canManageClients } from "@/lib/permissions";
+import { textOfFile, tidyText } from "@/lib/sow-text";
 import { requireAllowed } from "@/lib/viewer";
 
 // Organizations (clients) and their projects: HR and admins.
@@ -54,16 +56,33 @@ const sowFile = z
   .nullable()
   .default(null)
   .transform((f) => (f && f.size > 0 ? f : null))
-  .refine((f) => !f || f.size <= LIMITS.sowBytes, "The SOW file is over 10 MB.");
+  .refine((f) => !f || f.size <= LIMITS.sowBytes, "The statement of work is over 10 MB.");
+/** What it says: read from the file and checked by the person, or pasted without a file. */
+const sowText = optionalText(LIMITS.sowText).transform((text) => (text ? tidyText(text) || null : null));
 
-/** Stores the SOW in the database (it is the contract, so it lives with the rest of the record). */
-async function saveSow(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], projectId: string, file: File, actorId: string, projectName: string) {
-  const data = Buffer.from(await file.arrayBuffer());
+/**
+ * Stores the SOW in the database (it is the contract, so it lives with the rest of the record): a new file, or pasted
+ * text, is a new version. Text changed without a new file only corrects what was read from the file there is.
+ */
+async function saveSow(tx: Tx, o: { projectId: string; projectName: string; file: File | null; text: string | null; actorId: string }) {
+  const { projectId, projectName, file, text, actorId } = o;
+  if (!file && !text) return;
+  if (!file) {
+    const [current] = await tx.select({ id: sowDocuments.id, fileName: sowDocuments.fileName, text: sowDocuments.text }).from(sowDocuments).where(eq(sowDocuments.projectId, projectId)).orderBy(desc(sowDocuments.createdAt)).limit(1);
+    if (current?.text === text) return;
+    if (current && current.fileName !== PASTED_SOW) {
+      await tx.update(sowDocuments).set({ text }).where(eq(sowDocuments.id, current.id));
+      await record(tx, { actorId, entityType: "sow", entityId: current.id, projectId, action: "edited", summary: `Corrected the text read from ${current.fileName}` });
+      return;
+    }
+  }
+  const data = file ? Buffer.from(await file.arrayBuffer()) : Buffer.from(text!, "utf8");
+  const name = file ? file.name.slice(0, 200) : PASTED_SOW;
   const [doc] = await tx
     .insert(sowDocuments)
-    .values({ projectId, fileName: file.name.slice(0, 200), mimeType: file.type || "application/octet-stream", size: data.length, data, uploadedById: actorId })
+    .values({ projectId, fileName: name, mimeType: file ? file.type || "application/octet-stream" : "text/plain; charset=utf-8", size: data.length, data, text: text ?? (await textOfFile(name, data)) ?? "", uploadedById: actorId })
     .returning({ id: sowDocuments.id });
-  await record(tx, { actorId, entityType: "sow", entityId: doc.id, projectId, action: "uploaded", summary: `Uploaded the SOW for ${projectName}: ${file.name}` });
+  await record(tx, { actorId, entityType: "sow", entityId: doc.id, projectId, action: "uploaded", summary: `${file ? "Uploaded" : "Pasted"} the SOW for ${projectName}${file ? `: ${name}` : ""}` });
 }
 
 const projectFields = {
@@ -80,7 +99,7 @@ function checkDates(data: { startDate: string; endDate: string | null }) {
 }
 
 export async function createProject(form: FormData): Promise<ActionResult<{ id: string }>> {
-  return formAction("createProject", z.object({ organizationId: id, ...projectFields, sow: sowFile }), form, async ({ sow, ...data }) => {
+  return formAction("createProject", z.object({ organizationId: id, ...projectFields, sow: sowFile, sowText }), form, async ({ sow, sowText: text, ...data }) => {
     const viewer = await requireAllowed(canManageClients);
     checkDates(data);
     const created = await db.transaction(async (tx) => {
@@ -99,7 +118,7 @@ export async function createProject(form: FormData): Promise<ActionResult<{ id: 
         summary: `Created project ${project.name} for ${org.name}`,
         after: { ...data },
       });
-      if (sow) await saveSow(tx, project.id, sow, viewer.userId, project.name);
+      await saveSow(tx, { projectId: project.id, projectName: project.name, file: sow, text, actorId: viewer.userId });
       return project;
     });
     return ok({ id: created.id }, `${created.name} created.`);
@@ -127,14 +146,14 @@ export async function updateProject(form: FormData): Promise<ActionResult> {
 }
 
 export async function uploadSow(form: FormData): Promise<ActionResult> {
-  return formAction("uploadSow", z.object({ projectId: id, sow: sowFile }), form, async ({ projectId, sow }) => {
+  return formAction("uploadSow", z.object({ projectId: id, sow: sowFile, sowText }), form, async ({ projectId, sow, sowText: text }) => {
     const viewer = await requireAllowed(canManageClients);
-    if (!sow) throw new GuardError("conflict", "Choose a file to upload.");
+    if (!sow && !text) throw new GuardError("conflict", "Paste the statement of work or choose a file.");
     await db.transaction(async (tx) => {
       const [project] = await tx.select({ name: projects.name }).from(projects).where(eq(projects.id, projectId));
       if (!project) throw new GuardError("not_found");
-      await saveSow(tx, projectId, sow, viewer.userId, project.name);
+      await saveSow(tx, { projectId, projectName: project.name, file: sow, text, actorId: viewer.userId });
     });
-    return ok(undefined, "SOW uploaded.");
+    return ok(undefined, "Statement of work saved.");
   });
 }

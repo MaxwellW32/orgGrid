@@ -17,6 +17,11 @@ Trackwise, its reference project.
   only, and the person doing a task can add subtasks for themselves (planners, for anyone on the project).
 - **Clients** (`/organizations`) lists each client with its project names; **Projects** (`/projects`) is the table of all of
   them with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
+- **Planning with AI** (`/projects/[id]/setup`): statement of work → deliverables → team → tasks, one step at a time, for
+  whoever may plan the project. AI only suggests; a person edits, adds or skips each one, and what is left waits in
+  `ai_drafts` for next time. A project starts at `/organizations/[id]/new-project`: a file or pasted text
+  (`sow_documents.text`), from which AI fills in the details and suggests a manager. On their own task, staff can have it split
+  into subtasks. Every step works by hand too.
 - **Capacity is counted in projects, never hours** (`lib/capacity.ts`): staff are on one project at a time,
   managers lead at most two at once, HR and admins are not booked. Hard limits, checked inside the booking's
   transaction behind an advisory lock per person (`lib/dal/bookings.ts`).
@@ -75,6 +80,16 @@ at first; `npm run dev` still moves a practice database from then to the new nam
   after the switch by themselves, a rename stops the deploy** for a person to plan.
 - Checks before calling anything done: `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and
   a look at the changed screen in the real app.
+
+## AI
+
+- Two ways, chosen in `lib/ai/engine.ts`: `LOCAL_CLAUDE=on` asks the Claude command line on this computer with its owner's
+  own plan (development only, for that person's own testing), `ANTHROPIC_API_KEY` asks the API (what a server uses). Same
+  prompts, same schema, same check of the answer (`lib/ai/ask.ts`). Neither: the AI buttons don't show.
+- The questions and the shapes of the answers are in `lib/ai/plan.ts` (pure, unit-tested); `lib/ai/jobs.ts` checks who asks and
+  gathers the facts. People go out as codes (P1) and dates are checked against the project, so an answer can't name
+  someone who wasn't offered. Never let AI write to the plan: `actions/planning.ts` adds what a person accepted.
+- Asked through `POST /api/ai`, not a server action: those run one at a time and would hold up every save.
 
 ## Trying it locally
 
