@@ -7,7 +7,7 @@ import type { Role } from "@/lib/constants";
  *   2. TEST_MODE_SECRET is set in .env.local (16+ characters) and the request carries the same value
  *   3. the account is one of the seeded personas below (an @planhr.test address)
  *
- * set up:   npm run db:seed
+ * set up:   npm run dev (it adds the personas to an empty practice database)
  * sign in:  /api/test-login?as=<persona>&secret=<TEST_MODE_SECRET>&to=/home
  *
  * No email is ever sent to a .test address (lib/mail).
