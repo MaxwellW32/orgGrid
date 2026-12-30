@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlanWeek, WeekNav } from "@/components/plan";
+import { UnpickButton } from "@/components/scope-picker";
 import { StaffingHome } from "@/components/staffing-home";
 import { TaskList } from "@/components/task-list";
 import { Tour } from "@/components/tour";
@@ -11,7 +12,7 @@ import { weeklyPlan, weekFrom } from "@/lib/dal/plan";
 import { openableProjects, projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
 import { getScope, type ViewerScope } from "@/lib/dal/scope";
 import type { Viewer } from "@/lib/permissions";
-import { inScope, type Scope } from "@/lib/scope";
+import { EVERYTHING, inScope, type Scope } from "@/lib/scope";
 import { tourFor } from "@/lib/tour";
 import { requireViewer, signInKey } from "@/lib/viewer";
 
@@ -24,7 +25,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader
-        pinActions
+        pinActions={!scope.label}
+        lead={
+          scope.projectId ? (
+            <UnpickButton to={{ clientId: scope.clientId, projectId: null }} label={`All of ${scope.clientName}`} />
+          ) : scope.clientId ? (
+            <UnpickButton to={EVERYTHING} label="All clients" />
+          ) : undefined
+        }
         kind={scope.projectName ? scope.clientName! : undefined}
         title={scope.projectName ?? scope.clientName ?? `Hello, ${viewer.name.split(" ")[0]}`}
         subtitle={formatDay(today(), true)}

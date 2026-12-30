@@ -1,37 +1,20 @@
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { BackRow, type Crumb } from "@/components/back-button";
 import { Dialog } from "@/components/dialog";
 import { PROJECT_STATUS_LABEL, REQUEST_STATUS_LABEL, TASK_STATUS_LABEL, type ProjectStatus, type RequestStatus, type TaskStatus } from "@/lib/constants";
 import { formatDay, type Day } from "@/lib/dates";
 import { WEEK_STATE_LABEL, type WeekState } from "@/lib/delivery";
 
-export type Crumb = { href: string; label: string };
-
-/** The page's title, the way back up (crumbs: client, then project, …; or `back`: one link with an arrow) and what you can do here. */
-export function PageHeader({ title, subtitle, actions, crumbs = [], back, kind, pinActions = false }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; back?: Crumb; kind?: string; /** Keeps the actions at the top right on a phone too, instead of under the title. */ pinActions?: boolean }) {
+/**
+ * The page's title, the way back and what you can do here. The arrow goes to wherever the person came from; with nowhere to
+ * go back to it goes to `up`, or the last of the crumbs (client, then project, …).
+ */
+export function PageHeader({ title, subtitle, actions, crumbs = [], up = crumbs.at(-1), lead, kind, pinActions = false }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; up?: Crumb; /** Instead of the arrow. */ lead?: ReactNode; kind?: string; /** Keeps the actions at the top right on a phone too, instead of under the title. */ pinActions?: boolean }) {
   return (
     <header className="card card-pad mb-6">
-      {back ? (
-        <Link href={back.href} className="link mb-3 inline-flex items-center gap-2 pointer-coarse:min-h-11">
-          <ArrowLeft aria-hidden size={18} />
-          {back.label}
-        </Link>
-      ) : null}
-      {crumbs.length ? (
-        <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
-          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {crumbs.map((crumb, i) => (
-              <li key={crumb.href} className="flex items-center gap-2">
-                {i ? <span aria-hidden>/</span> : null}
-                <Link href={crumb.href} className="inline-flex items-center pointer-coarse:min-h-11 hover:text-brand hover:underline">
-                  {crumb.label}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      ) : null}
+      {lead ?? <BackRow up={up} crumbs={crumbs} />}
       <div className={`flex items-start justify-between gap-y-3 ${pinActions ? "gap-x-3" : "flex-wrap gap-x-6"}`}>
         <div className="min-w-0">
           {kind ? <Kind>{kind}</Kind> : null}
