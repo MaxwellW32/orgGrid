@@ -86,7 +86,8 @@ build reads it through `releases/<env>/shared/app-env`.
 
 ## The staging database from outside (temporary)
 
-Local dev shares the staging database, like Trackwise. For that, the server's Postgres accepts
+Laptops use a practice database of their own (`npm run dev`), so nobody needs this for everyday work. It was opened
+when local dev shared the staging database, and can be closed (below). Until then, the server's Postgres accepts
 **only** `planhr_staging` on database `planhr_staging` from anywhere, **only** over SSL (`hostssl` lines at the end
 of `/etc/postgresql/16/main/pg_hba.conf`), and ufw has port 5432 open. Production's database still takes local
 connections only. Postgres serves the Let's Encrypt certificate of planhr-staging.squaremaxtech.com (copied to
@@ -110,7 +111,7 @@ sudo sed -i '/planhr_staging from anywhere/,/^hostssl planhr_staging .*::\/0/d' 
 sudo systemctl reload postgresql@16-main
 ```
 
-then point local `.env.local` files back at a local database (`npm run db:local`). Change the staging password
+then make sure no laptop's `.env.local` still points at it. Change the staging password
 too if it was shared (`sudo -u postgres psql -c "alter role planhr_staging password '...'"`, then the same in
 `/var/www/planhr-staging/.env.local` and `pm2 reload planhr-staging`).
 

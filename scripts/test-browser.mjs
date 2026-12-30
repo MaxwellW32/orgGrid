@@ -1,5 +1,5 @@
 // Sign in as a test persona in headless Chrome and look at a screen (test mode — see lib/test-mode.ts).
-// Needs `npm run dev` running (port 3020) and `npm run test:seed` done once.
+// Needs `npm run dev` running (port 3020).
 //
 // Usage: node scripts/test-browser.mjs <persona|public> [path] [--width=390] [--height=844] [--wait=3500] [--out=name] [--full] [--base=http://localhost:3020]
 //   personas: admin, hr, manager, manager2, staff, booked (lib/test-mode.ts) · public (nobody)

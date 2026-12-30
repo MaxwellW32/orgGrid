@@ -50,7 +50,7 @@ projects and tasks, their own skills and record).
 
 The app is **PlanHR** (`APP_NAME`, `lib/constants.ts`): on screen, in the code, in every database and on the server.
 **orgGrid** is the team that builds it, not the app. **Bluepeak** is the company using it. The app carried the team's name
-at first; `npm run db:local` still moves a practice database from then to the new name.
+at first; `npm run dev` still moves a practice database from then to the new name.
 
 ## Conventions (as in Trackwise)
 
@@ -60,8 +60,9 @@ at first; `npm run db:local` still moves a practice database from then to the ne
   `ActionResult` (`lib/forms.ts` `formAction`). Forms use `components/action-form.tsx`, which submits by hand so
   React 19 does not clear the fields after each save.
 - Days are `YYYY-MM-DD` strings in Bluepeak's time zone (America/Jamaica, `lib/dates.ts`).
-- Schema in `db/schema.ts`, no migrations folder. Locally `npm run db:local` (an embedded Postgres on 5546) and
-  `npm run db:push`; `npm run db:seed` fills it with Bluepeak demo data (refuses when a real person exists).
+- Schema in `db/schema.ts`, no migrations folder. Locally `npm run dev` applies additions by itself
+  (an embedded Postgres on 5546; `npm run db:local` runs it alone). `npm run db:push` also applies removals and renames;
+  `npm run db:seed` empties it and fills it with Bluepeak demo data (refuses when a real person exists).
   On the server, deploys apply the schema themselves (docs/DEPLOY.md): **additions go in by themselves, removals go
   after the switch by themselves, a rename stops the deploy** for a person to plan.
 - Checks before calling anything done: `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and
@@ -69,10 +70,12 @@ at first; `npm run db:local` still moves a practice database from then to the ne
 
 ## Trying it locally
 
-Local dev shares the **staging database** on the VPS, as in Trackwise (DATABASE_URL over verified SSL,
-docs/DEPLOY.md "The staging database from outside"; production's database is never reachable from outside). Then
-`npm run dev` (port 3020). Or use a database of your own: `npm run db:local` (leave it running), `npm run db:push`,
-`npm run db:seed` (it empties the database first: never run it against staging once real people use it). Sign in as a
+`npm run dev` (port 3020) does all of it (`scripts/dev.mjs`): makes `.env.local` when there is none, starts the
+**practice database** on this computer (`scripts/local-db.mjs`), adds what this branch's tables need, fills it with
+made-up people when it is empty, and starts the app. Three databases, never shared: one per laptop, staging's and
+production's. `npm run dev -- --fresh` empties the practice database and fills it again: for new dates, or when a branch
+changes tables in a way it can't do by itself (a rename). With any other DATABASE_URL it only starts the app, and
+changes no tables. Never run `db:push` or `db:seed` against staging. Sign in as a
 seeded persona with `GET /api/test-login?as=<admin|hr|manager|manager2|staff|booked>&secret=<TEST_MODE_SECRET>&to=/home`
 (development builds only, `lib/test-mode.ts`), or `node scripts/test-browser.mjs <persona> [path] [--width=390]` for a
 screenshot in `.test-shots/`. Personas: Lorna Reid (admin), Hannah Clarke (HR), Tommy Grant (manager of the Telmid
