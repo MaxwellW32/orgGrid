@@ -4,17 +4,16 @@ import { notFound } from "next/navigation";
 import { History } from "@/components/history";
 import { ProjectEditForm, SowUploadForm } from "@/components/client-forms";
 import { AssignmentEditor, BookForm } from "@/components/staffing-forms";
-import { DeliverableDoneButton, EditDeliverableForm, NewDeliverableForm, NewTaskForm } from "@/components/task-forms";
-import { SubtaskLines, TaskLine } from "@/components/task-list";
-import { Due, Empty, Facts, FoldedSection, PageHeader, Progress, ProjectStatusBadge, Section } from "@/components/ui";
+import { DeliverableList } from "@/components/deliverable-list";
+import { NewDeliverableForm } from "@/components/task-forms";
+import { Empty, Facts, FoldedSection, PageHeader, Progress, ProjectStatusBadge, Section } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
 import { formatDay, formatMoment, today } from "@/lib/dates";
-import { closedTiming } from "@/lib/delivery";
 import { historyOfProject } from "@/lib/dal/audit";
 import { deliverablesOf } from "@/lib/dal/delivery";
 import { listPeople } from "@/lib/dal/people";
 import { currentSow, loadProject, managers, projectProgress, projectTeam } from "@/lib/dal/projects";
-import { canManageClients, canPlanProject, canRequestStaff, canStaff } from "@/lib/permissions";
+import { canManageClients, canPlanProject, canRequestStaff, canStaff, canWorkOnTask } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Project" };
@@ -83,7 +82,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         }
       />
 
-      <div className="grid items-start gap-x-6 lg:grid-cols-[1fr_20rem] lg:grid-rows-[auto_1fr]">
+      <div className="grid items-start gap-x-6 lg:grid-cols-[1fr_17rem] lg:grid-rows-[auto_1fr]">
         {/* On a phone: what it is, what it delivers, then who is on it. */}
         <div className="lg:col-start-2">
           <Section title="About">
@@ -131,71 +130,21 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </div>
 
         <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <h2 className="h2">Deliverables</h2>
-              {list.length ? <Progress done={progress.deliverablesDone} total={progress.deliverables} noun="deliverables" /> : null}
-            </div>
-            {planner ? <NewDeliverableForm projectId={id} people={onProject} /> : null}
-          </div>
-          {list.length === 0 ? (
-            <div className="card mb-6">
+          <Section
+            title="Deliverables"
+            actions={
+              <>
+                {list.length ? <Progress done={progress.deliverablesDone} total={progress.deliverables} noun="deliverables" /> : null}
+                {planner ? <NewDeliverableForm projectId={id} people={onProject} /> : null}
+              </>
+            }
+          >
+            {list.length === 0 ? (
               <Empty>{planner ? "Break the statement of work into deliverables: add one for each item in the contract." : "No deliverables yet."}</Empty>
-            </div>
-          ) : (
-            <ol className="mb-6 space-y-4">
-              {list.map((d) => {
-                const done = d.state === "done";
-                const timing = done && d.doneAt ? closedTiming(d.doneAt, d.dueAtClose) : null;
-                const left = d.tasks.filter((t) => t.status !== "done").length;
-                return (
-                  <li key={d.id} id={`deliverable-${d.id}`} className="card scroll-mt-24 target:border-brand">
-                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-4">
-                      <div className="min-w-0 flex-1 basis-56">
-                        <h3>{d.title}</h3>
-                        <div className="mt-1 text-sm text-muted">
-                          {done ? (
-                            <>
-                              <span className="badge badge-ok">Delivered</span> {formatMoment(d.doneAt)}
-                              {timing === "late" ? ", late" : timing === "no_due" ? "" : ", on time"}
-                            </>
-                          ) : (
-                            <>
-                              <Due date={d.dueDate} today={day} label /> · Owner: {d.ownerName ?? "none yet"}
-                              {left ? ` · ${left} ${left === 1 ? "task" : "tasks"} left` : ""}
-                            </>
-                          )}
-                        </div>
-                        {d.description ? <p className="mt-2 text-sm">{d.description}</p> : null}
-                      </div>
-                      {planner ? (
-                        <div className="flex flex-wrap gap-2">
-                          <EditDeliverableForm deliverable={d} people={onProject} />
-                          {/* Only once its tasks are done: until then the action would refuse. */}
-                          {done || left === 0 ? <DeliverableDoneButton id={d.id} done={done} /> : null}
-                        </div>
-                      ) : null}
-                    </div>
-                    <ul className="divide-y divide-line border-t border-line">
-                      {d.tasks.map((t) => (
-                        <li key={t.id} className="px-4 py-2.5">
-                          <TaskLine task={t} today={day} />
-                          <SubtaskLines tasks={t.subtasks} today={day} />
-                        </li>
-                      ))}
-                      {planner && !done ? (
-                        <li className="px-4 py-2.5">
-                          <NewTaskForm deliverableId={d.id} deliverable={d.title} people={onProject} />
-                        </li>
-                      ) : d.tasks.length === 0 ? (
-                        <li className="px-4 py-3 text-sm text-muted">No tasks yet.</li>
-                      ) : null}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+            ) : (
+              <DeliverableList deliverables={list} today={day} people={planner ? onProject : null} canMove={(t) => canWorkOnTask(viewer, access, t)} />
+            )}
+          </Section>
           <FoldedSection title="History">
             <History rows={history} />
           </FoldedSection>
