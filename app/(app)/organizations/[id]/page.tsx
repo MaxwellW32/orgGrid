@@ -32,7 +32,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader
-        crumbs={[{ href: "/organizations", label: "Clients and projects" }]}
+        crumbs={[{ href: "/organizations", label: "Clients" }]}
         kind="Client"
         title={org.name}
         subtitle={
@@ -62,7 +62,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
           ) : null
         }
       />
-      {org.notes ? <p className="mb-6 max-w-3xl whitespace-pre-wrap">{org.notes}</p> : null}
+      {org.notes ? <p className="card card-pad mb-6 whitespace-pre-wrap">{org.notes}</p> : null}
       <Section title="Projects">
         {projects.length === 0 ? (
           <Empty>{manage ? "No projects yet. Add the first one above." : "No running projects."}</Empty>
@@ -85,7 +85,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
                 return (
                   <tr key={p.id}>
                     <td>
-                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
+                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
                         {p.name}
                       </LinkIf>
                     </td>

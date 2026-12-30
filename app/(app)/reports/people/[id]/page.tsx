@@ -34,7 +34,7 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader
-        crumbs={viewer.role === "staff" ? [] : [{ href: "/reports", label: "Reports" }]}
+        crumbs={viewer.role === "staff" ? [] : [{ href: "/reports?view=people", label: "Reports" }]}
         title={viewer.userId === id ? "My track record" : `${person.name}: track record`}
         subtitle="On time means finished by the due date the task had then. Moving a date afterwards never changes this record."
         actions={
@@ -114,7 +114,7 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
               <ul className="divide-y divide-line">
                 {report.pastProjects.map((p) => (
                   <li key={`${p.projectId}-${p.startDate}`} className="px-4 py-3">
-                    <LinkIf ok={canOpen(p.projectId)} href={`/projects/${p.projectId}`}>
+                    <LinkIf ok={canOpen(p.projectId)} href={`/projects/${p.projectId}`} className="link-project">
                       {p.projectName}
                     </LinkIf>
                     <div className="text-sm text-muted">{p.organizationName}</div>

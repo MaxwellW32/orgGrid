@@ -1,0 +1,94 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Empty, LinkIf, PageHeader, Progress, ProjectStatusBadge, Section, Views } from "@/components/ui";
+import { listProjects, openableProjects, projectProgress } from "@/lib/dal/projects";
+import { PROJECT_SORTS, sortFrom, sortProjects } from "@/lib/project-sort";
+import { requireViewer } from "@/lib/viewer";
+
+export const metadata: Metadata = { title: "Projects" };
+
+/** Every project in one table: who leads it, for which client, and how far it is. */
+export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string }> }) {
+  const viewer = await requireViewer();
+  const params = await searchParams;
+  const sort = sortFrom(params.sort);
+  const dir = params.dir === "desc" ? "desc" : "asc";
+  const [all, canOpen] = await Promise.all([listProjects(viewer), openableProjects(viewer)]);
+  const progress = await projectProgress(all.map((p) => p.id));
+  const projects = sortProjects(all, sort, dir);
+  const Arrow = dir === "asc" ? ArrowUp : ArrowDown;
+  const ariaSort = (key: string) => (key === sort ? (dir === "asc" ? "ascending" : "descending") : undefined);
+  return (
+    <>
+      <PageHeader title="Projects" subtitle="Who leads each project, which client it is for, and how far it is." />
+      <Section
+        title={`${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
+        actions={
+          <>
+            <span className="text-sm text-muted">Sort by</span>
+            {/* Choosing the current one again turns the order round. */}
+            <Views
+              label="Sort by"
+              items={PROJECT_SORTS.map(({ key, label }) => ({
+                href: `/projects?sort=${key}${key === sort && dir === "asc" ? "&dir=desc" : ""}`,
+                label:
+                  key === sort ? (
+                    <>
+                      {label}
+                      <Arrow aria-label={dir === "asc" ? "ascending" : "descending"} size={16} className="ml-1" />
+                    </>
+                  ) : (
+                    label
+                  ),
+                active: key === sort,
+              }))}
+            />
+          </>
+        }
+      >
+        {projects.length === 0 ? (
+          <Empty>No projects yet. HR adds them from a client&apos;s page.</Empty>
+        ) : (
+          <table className="table table-stack">
+            <thead>
+              <tr>
+                <th aria-sort={ariaSort("name")}>Project</th>
+                <th aria-sort={ariaSort("manager")}>Manager</th>
+                <th aria-sort={ariaSort("client")}>Client</th>
+                <th aria-sort={ariaSort("status")}>Status</th>
+                <th>Deliverables</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projects.map((p) => {
+                const pr = progress.get(p.id)!;
+                return (
+                  <tr key={p.id}>
+                    <td>
+                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
+                        {p.name}
+                      </LinkIf>
+                    </td>
+                    <td data-label="Manager">{p.managerName ?? <span className="text-muted">None yet</span>}</td>
+                    <td data-label="Client">
+                      <Link className="hover:text-brand hover:underline" href={`/organizations/${p.organizationId}`}>
+                        {p.organizationName}
+                      </Link>
+                    </td>
+                    <td data-label="Status">
+                      <ProjectStatusBadge status={p.status} />
+                    </td>
+                    <td data-label="Deliverables">
+                      <Progress done={pr.deliverablesDone} total={pr.deliverables} noun="deliverables" />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </Section>
+    </>
+  );
+}

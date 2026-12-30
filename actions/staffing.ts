@@ -81,7 +81,7 @@ export async function withdrawRequest(form: FormData): Promise<ActionResult> {
 async function book(tx: Tx, input: { projectId: string; userId: string; startDate: string; endDate: string | null; requestId: string | null; actorId: string }) {
   const [project] = await tx.select({ name: projects.name, status: projects.status }).from(projects).where(eq(projects.id, input.projectId));
   if (!project) throw new GuardError("not_found");
-  if (project.status === "closed") throw new GuardError("conflict", `${project.name} is closed.`);
+  if (project.status === "closed") throw new GuardError("conflict", `${project.name} is completed, so nobody can be booked on it.`);
   const person = await assertCapacity(tx, input.userId, { projectId: input.projectId, start: input.startDate, end: input.endDate });
   const [assignment] = await tx
     .insert(assignments)

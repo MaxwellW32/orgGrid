@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { ChevronDown, Pencil, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { addComment, createDeliverable, createSubtask, createTask, setDeliverableDone, setTaskStatus, updateDeliverable, updateTask } from "@/actions/delivery";
 import { ActionForm, Choices, Field, FORM_GRID, FormButtons, SubmitButton } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
@@ -9,10 +10,10 @@ import { TASK_STATUS_LABEL, TASK_STATUSES, type TaskStatus } from "@/lib/constan
 type Option = { id: string; name: string };
 
 /** Moves a task to another status; Blocked asks what is blocking it. */
-export function StatusMenu({ taskId, status, title }: { taskId: string; status: TaskStatus; title: string }) {
+export function StatusMenu({ taskId, status, title, onDone }: { taskId: string; status: TaskStatus; title: string; onDone?: () => void }) {
   const [next, setNext] = useState<TaskStatus>(status);
   return (
-    <ActionForm action={setTaskStatus} className="flex flex-wrap items-center gap-2">
+    <ActionForm action={setTaskStatus} className="flex flex-wrap items-center gap-2" onDone={onDone}>
       <input type="hidden" name="id" value={taskId} />
       <select name="status" aria-label={`Status of ${title}`} className="input w-auto text-sm" value={next} onChange={(e) => setNext(e.target.value as TaskStatus)}>
         <Choices items={TASK_STATUSES.map((s) => ({ id: s, name: TASK_STATUS_LABEL[s] }))} />
@@ -22,6 +23,33 @@ export function StatusMenu({ taskId, status, title }: { taskId: string; status: 
     </ActionForm>
   );
 }
+
+/** A task's status in a list, for someone who may change it: opens the choices without leaving the list. */
+export function StatusButton({ badge, ...task }: { taskId: string; status: TaskStatus; title: string; badge: ReactNode }) {
+  return (
+    <Dialog
+      trigger={
+        <>
+          {badge}
+          <ChevronDown aria-hidden size={16} className="text-muted group-hover/status:text-brand" />
+        </>
+      }
+      label={`${TASK_STATUS_LABEL[task.status]}: change the status of ${task.title}`}
+      title={task.title}
+      className="group/status inline-flex items-center gap-0.5 pointer-coarse:-my-2 pointer-coarse:min-h-11"
+    >
+      {(close) => (
+        <>
+          <div className="label">Status</div>
+          <StatusMenu {...task} onDone={close} />
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+/** The quiet actions under a deliverable, so its name and tasks stay what the eye lands on. */
+const QUIET = "inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand pointer-coarse:min-h-11";
 
 function DueAndReason({ defaultValue }: { defaultValue: string | null }) {
   const [value, setValue] = useState(defaultValue ?? "");
@@ -78,7 +106,7 @@ export function NewDeliverableForm({ projectId, people }: { projectId: string; p
 
 export function EditDeliverableForm({ deliverable, people }: { deliverable: DeliverableValues; people: Option[] }) {
   return (
-    <Dialog trigger="Edit" label={`Edit ${deliverable.title}`} title="Edit deliverable" className="btn btn-sm">
+    <Dialog trigger={<><Pencil aria-hidden size={16} />Edit deliverable</>} label={`Edit deliverable ${deliverable.title}`} title="Edit deliverable" className={QUIET}>
       {(close) => (
         <ActionForm action={updateDeliverable} className={FORM_GRID} onDone={close}>
           <input type="hidden" name="id" value={deliverable.id} />
@@ -90,12 +118,12 @@ export function EditDeliverableForm({ deliverable, people }: { deliverable: Deli
   );
 }
 
-export function DeliverableDoneButton({ id, done }: { id: string; done: boolean }) {
+export function DeliverableDoneButton({ id, done, primary }: { id: string; done: boolean; primary: boolean }) {
   return (
     <ActionForm action={setDeliverableDone} confirm={done ? "Reopen this deliverable?" : undefined}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="done" value={done ? "false" : "true"} />
-      <SubmitButton className={`btn btn-sm ${done ? "" : "btn-primary"}`}>{done ? "Reopen" : "Mark delivered"}</SubmitButton>
+      <SubmitButton className={`btn btn-sm ${primary ? "btn-primary" : ""}`}>{done ? "Reopen" : "Mark delivered"}</SubmitButton>
     </ActionForm>
   );
 }
@@ -113,7 +141,7 @@ function AssigneeField({ people, defaultValue }: { people: Option[]; defaultValu
 
 export function NewTaskForm({ deliverableId, deliverable, people }: { deliverableId: string; deliverable: string; people: Option[] }) {
   return (
-    <Dialog trigger="Add task" label={`Add task to ${deliverable}`} title={`Add a task to ${deliverable}`} className="btn btn-sm">
+    <Dialog trigger={<><Plus aria-hidden size={16} />Add task</>} label={`Add task to ${deliverable}`} title={`Add a task to ${deliverable}`} className={QUIET}>
       {(close) => (
         <ActionForm action={createTask} className={FORM_GRID} onDone={close}>
           <input type="hidden" name="deliverableId" value={deliverableId} />

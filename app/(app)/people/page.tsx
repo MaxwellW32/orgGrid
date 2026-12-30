@@ -19,7 +19,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const filtered = Boolean(filters.q || filters.skillIds || role || availability);
   return (
     <>
-      <PageHeader title="People" subtitle={`Everyone at ${COMPANY_NAME}, what they know and what they're on.`} />
+      <PageHeader title="People" subtitle={`Everyone at ${COMPANY_NAME} and what they know.`} />
       <FilterBar clearHref={filtered ? "/people" : null}>
         <label className="col-span-2 sm:min-w-64">
           <span className="label">Search</span>
@@ -46,7 +46,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           </select>
         </label>
       </FilterBar>
-      <h2 className="mb-3 font-sans text-sm font-normal text-muted">
+      <h2 className="card mb-4 w-fit px-4 py-2 font-sans text-sm font-normal text-muted">
         {people.length} {people.length === 1 ? "person" : "people"}
       </h2>
       {people.length === 0 ? (
@@ -66,7 +66,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 
 /** Laid out as Bluepeak's business card: the symbol, then the name, role and email. Skills open underneath. */
 function PersonCard({ person: p }: { person: PersonRow }) {
-  const booked = p.role === "staff" || p.role === "manager";
+  const bookable = p.role === "staff" || p.role === "manager";
   return (
     <li className="card">
       <div className="p-5">
@@ -80,9 +80,7 @@ function PersonCard({ person: p }: { person: PersonRow }) {
         <a className="block truncate text-sm text-muted hover:text-brand hover:underline" href={`mailto:${p.email}`}>
           {p.email}
         </a>
-        {p.currentProjects.length ? (
-          <div className="mt-3 text-sm">On {p.currentProjects.map((b) => b.projectName).join(" and ")}</div>
-        ) : booked ? (
+        {bookable && p.currentProjects.length === 0 ? (
           <div className="mt-3 text-sm">
             <span className="badge badge-brand">Free</span>
           </div>

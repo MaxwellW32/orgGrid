@@ -15,16 +15,20 @@ Trackwise, its reference project.
   split into subtasks (`tasks.parent_task_id`, one level): tasks in every way, with their own person, date, comments
   and place in the plan and track record. A task can't be done while a subtask is open, progress counts main tasks
   only, and the person doing a task can add subtasks for themselves (planners, for anyone on the project).
+- **Clients** (`/organizations`) lists each client with its project names; **Projects** (`/projects`) is the table of all of
+  them with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
 - **Capacity is counted in projects, never hours** (`lib/capacity.ts`): staff are on one project at a time,
   managers lead at most two at once, HR and admins are not booked. Hard limits, checked inside the booking's
   transaction behind an advisory lock per person (`lib/dal/bookings.ts`).
 - **Staffing**: a manager searches by skills and availability (Find people), requests a person for their project;
   HR approves (which books them, and declines that person's other requests that no longer fit) or declines. HR
   can also book directly and change or end a booking.
-- **Weekly plan**: one week at a time with arrows to the others (`?week=`), and the full plan (`?view=full`) with six
+- **Weekly schedule** (`/plan`): one week at a time with arrows to the others (`?week=`), and the full schedule (`?view=full`) with six
   side by side: Free, On track, At risk, Overdue (always with a text label), filtered by project, manager and skill.
-  Home shows the same week. A number or status on top opens the people behind it. **Reports**: each person's track record (on time, late, average days late,
-  CSV), projects at a glance; staff see their own record only.
+  A manager's Home shows their own team's week; HR and admins get the staffing requests there instead. A number or status on top opens the people behind it. **Reports**: every client's projects with a
+  verdict (Off track, Needs attention, On track, Not started) and what each one needs doing, worst first; and each person's
+  track record (on time, late, average days late, CSV). Staff see their own record only. The verdict and the to-dos come
+  from `lib/health.ts` (pure, unit-tested); a project's page opens with the same.
 - **History**: every change is in `audit_log` (append-only), with the reason a due date moved (required once a
   date is set: `actions/delivery.ts` `dueChangeReason`). Closing writes the closure snapshot (`closed_at`,
   `due_at_close`) so on-time never changes afterwards.
@@ -41,10 +45,14 @@ projects and tasks, their own skills and record).
 - Build screens from `components/ui.tsx` (`PageHeader` with crumbs, `Section`, `Facts`, `StatList`, `FilterBar`,
   `Views`, `LinkIf`), `components/dialog.tsx` (every add and edit form opens in one) and `components/action-form.tsx`
   (`Field`, `FormButtons`). A wide table gets `table-stack` and `data-label` on its cells, which makes it cards on a phone.
+- Work is listed one way everywhere (`components/task-list.tsx` `TaskTree`): what it is, then person, due and status in the same
+  columns, with lines joining a subtask to its task. A project's deliverables are one continuous list on top of it
+  (`components/deliverable-list.tsx`): names in bold, delivered ones folded, a task's status changed right in the row.
 - On screen a client is a "client", never an "organization". Link to a project or task only where the viewer may open it:
   `openableProjects(viewer)` with `LinkIf`.
-- The first-time walkthrough is `lib/tour.ts` (the words, one step per menu item) and `components/tour.tsx`. It opens
-  once per person and browser (localStorage); `scripts/test-browser.mjs` turns it off unless `--tour` is given.
+- The walkthrough is `lib/tour.ts` (the words, one step per menu item) and `components/tour.tsx`, at the top right of Home.
+  It opens by itself only when signing in lands on Home, once per sign-in (`signInKey`, localStorage), until the person
+  finishes it. `scripts/test-browser.mjs` turns it off unless `--tour` is given.
 
 ## The name
 

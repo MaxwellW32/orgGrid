@@ -19,7 +19,7 @@ export function RequestList({ rows, viewer, canOpen }: { rows: RequestRow[]; vie
             </div>
             <div className="mt-1 text-sm">
               For{" "}
-              <LinkIf ok={canOpen(r.projectId)} href={`/projects/${r.projectId}`}>
+              <LinkIf ok={canOpen(r.projectId)} href={`/projects/${r.projectId}`} className="link-project">
                 {r.projectName}
               </LinkIf>
               <span className="text-muted"> · {r.organizationName}</span>
