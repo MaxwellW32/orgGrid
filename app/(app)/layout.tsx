@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { MenuLink } from "@/components/back-button";
 import { Nav } from "@/components/nav";
 import { ScopePicker } from "@/components/scope-picker";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -20,10 +21,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Nav
         groups={navGroups(viewer)}
         brand={
-          <Link href="/home" className="inline-flex items-center gap-2">
+          <MenuLink href="/home" className="inline-flex items-center gap-2">
             <Image src="/bluepeak-symbol.svg" alt="" width={24} height={24} unoptimized priority />
             <span className="h2">{APP_NAME}</span>
-          </Link>
+          </MenuLink>
         }
         pickers={choices ? <ScopePicker userId={viewer.userId} {...choices} value={{ clientId: scope.clientId, projectId: scope.projectId }} /> : null}
         footer={

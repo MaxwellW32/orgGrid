@@ -7,7 +7,7 @@ import { COMPANY_NAME } from "@/lib/constants";
 import { allProjectsForChart, listOrganizations, openableProjects } from "@/lib/dal/projects";
 import { plural } from "@/lib/health";
 import { cutOff } from "@/lib/lists";
-import { canManageClients } from "@/lib/permissions";
+import { canManageClients, navFor } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Clients" };
@@ -20,13 +20,19 @@ export default async function OrganizationsPage() {
   const viewer = await requireViewer();
   const [orgs, projects, canOpen] = await Promise.all([listOrganizations(), allProjectsForChart(), openableProjects(viewer)]);
   const manage = canManageClients(viewer);
+  const inMenu = navFor(viewer).some((item) => item.href === "/organizations");
   const clients = orgs.map((o) => {
     const running = projects.filter((p) => p.organizationId === o.id);
     return { ...o, count: running.length, ...cutOff(running, PROJECTS_SHOWN) };
   });
   return (
     <>
-      <PageHeader title="Clients" subtitle={`The companies ${COMPANY_NAME} works for, and their projects.`} actions={manage ? <NewOrganizationForm /> : null} />
+      <PageHeader
+        up={inMenu ? undefined : { href: "/home", label: "Home" }}
+        title="Clients"
+        subtitle={`The companies ${COMPANY_NAME} works for, and their projects.`}
+        actions={manage ? <NewOrganizationForm /> : null}
+      />
       {orgs.length === 0 ? (
         <div className="card">
           <Empty>{manage ? "No clients yet. Add the first one to start a project." : "No clients yet."}</Empty>

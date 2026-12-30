@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, FolderKanban, Layers, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronsUpDown, FolderKanban, Layers, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent, type ReactNode } from "react";
@@ -76,12 +76,13 @@ function usePick(show?: (scope: Scope) => void) {
   return { pending, pick };
 }
 
-/** Something that picks a client when pressed: its card on Home. */
-export function PickClient({ clientId, className, children }: { clientId: string; className: string; children: ReactNode }) {
+/** Takes the last pick off again, from the top of Home: from a project to its client, from a client to all of them. */
+export function UnpickButton({ to, label }: { to: Scope; label: string }) {
   const { pending, pick } = usePick();
   return (
-    <button type="button" className={`${className} ${pending ? "opacity-60" : ""}`} aria-busy={pending} onClick={() => pick({ clientId, projectId: null })}>
-      {children}
+    <button type="button" className="btn btn-sm mb-3 max-w-full" disabled={pending} aria-busy={pending} onClick={() => pick(to)}>
+      <ArrowLeft aria-hidden size={16} className="shrink-0" />
+      <span className="truncate">{label}</span>
     </button>
   );
 }

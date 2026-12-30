@@ -2,7 +2,6 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { HealthBadge, WorkBar, type HealthRow } from "@/components/health";
 import { RequestList } from "@/components/request-list";
-import { PickClient } from "@/components/scope-picker";
 import { Empty, More, Section } from "@/components/ui";
 import { addDays, formatDay, today } from "@/lib/dates";
 import { deliverablesOf } from "@/lib/dal/delivery";
@@ -58,7 +57,7 @@ const CardTitle = ({ children }: { children: string }) => (
   </span>
 );
 
-/** The clients with the most trouble first. Pressing one picks it. */
+/** The clients with the most trouble first. One opens the client's page and leaves the pickers alone. */
 async function ClientCards({ projects }: { projects: HealthRow[] }) {
   const clients = await listOrganizations();
   const sorted = worstFirst(projects);
@@ -82,7 +81,7 @@ async function ClientCards({ projects }: { projects: HealthRow[] }) {
           const theirs = projects.filter((p) => p.organizationId === c.id);
           return (
             <li key={c.id}>
-              <PickClient clientId={c.id} className={CARD}>
+              <Link href={`/organizations/${c.id}`} className={CARD}>
                 <CardTitle>{c.name}</CardTitle>
                 <span className="text-sm text-muted">{theirs.length ? plural(theirs.length, "project") : "No running projects"}</span>
                 <span className="flex flex-wrap gap-1.5">
@@ -91,7 +90,7 @@ async function ClientCards({ projects }: { projects: HealthRow[] }) {
                     return count ? <HealthBadge key={health} health={health} count={count} /> : null;
                   })}
                 </span>
-              </PickClient>
+              </Link>
             </li>
           );
         })}
