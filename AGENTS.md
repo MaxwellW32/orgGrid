@@ -20,7 +20,8 @@ Trackwise, its reference project.
 - **Capacity is counted in projects, never hours** (`lib/capacity.ts`): staff are on one project at a time,
   managers lead at most two at once, HR and admins are not booked. Hard limits, checked inside the booking's
   transaction behind an advisory lock per person (`lib/dal/bookings.ts`).
-- **Staffing**: a manager searches by skills and availability (Find people), requests a person for their project;
+- **Staffing**: a manager searches by typing, skills and availability (Find people; the list follows without a Search button:
+  `components/live-search.tsx`, also on People), requests a person for their project;
   HR approves (which books them, and declines that person's other requests that no longer fit) or declines. HR
   can also book directly and change or end a booking.
 - **Weekly schedule** (`/plan`): one week at a time with arrows to the others (`?week=`), and the full schedule (`?view=full`) with six
