@@ -2,7 +2,8 @@ import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Empty, FilterBar, Options, PageHeader } from "@/components/ui";
+import { LiveFilters } from "@/components/live-search";
+import { Empty, Options, PageHeader } from "@/components/ui";
 import { COMPANY_NAME, ROLE_LABEL, ROLES, SKILL_LEVEL_LABEL, type Role } from "@/lib/constants";
 import { allSkills, listPeople, type PersonRow } from "@/lib/dal/people";
 import { requireViewer } from "@/lib/viewer";
@@ -20,46 +21,49 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="People" subtitle={`Everyone at ${COMPANY_NAME} and what they know.`} />
-      <FilterBar clearHref={filtered ? "/people" : null}>
-        <label className="col-span-2 sm:min-w-64">
-          <span className="label">Search</span>
-          <input className="input" type="search" name="q" defaultValue={filters.q ?? ""} placeholder="Name, title, email, place" />
-        </label>
-        <label>
-          <span className="label">Skill</span>
-          <select className="input" name="skill" defaultValue={params.skill ?? ""}>
-            <Options items={skills} empty="Any skill" />
-          </select>
-        </label>
-        <label>
-          <span className="label">Role</span>
-          <select className="input" name="role" defaultValue={role ?? ""}>
-            <Options items={ROLES.map((r) => ({ id: r, name: ROLE_LABEL[r] }))} empty="Any role" />
-          </select>
-        </label>
-        <label className="col-span-2">
-          <span className="label">Right now</span>
-          <select className="input" name="availability" defaultValue={availability ?? ""}>
-            <option value="">Anyone</option>
-            <option value="free">On no project</option>
-            <option value="booked">On a project</option>
-          </select>
-        </label>
-      </FilterBar>
-      <h2 className="card mb-4 w-fit px-4 py-2 font-sans text-sm font-normal text-muted">
-        {people.length} {people.length === 1 ? "person" : "people"}
-      </h2>
-      {people.length === 0 ? (
-        <div className="card">
-          <Empty>Nobody matches. Try fewer filters.</Empty>
-        </div>
-      ) : (
-        <ul className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {people.map((p) => (
-            <PersonCard key={p.id} person={p} />
-          ))}
-        </ul>
-      )}
+      <LiveFilters
+        text={{ value: filters.q ?? "", label: "Search", placeholder: "Name, title, skill, email or place" }}
+        filtered={filtered}
+        filters={
+          <>
+            <label>
+              <span className="label">Skill</span>
+              <select className="input" name="skill" defaultValue={params.skill ?? ""}>
+                <Options items={skills} empty="Any skill" />
+              </select>
+            </label>
+            <label>
+              <span className="label">Role</span>
+              <select className="input" name="role" defaultValue={role ?? ""}>
+                <Options items={ROLES.map((r) => ({ id: r, name: ROLE_LABEL[r] }))} empty="Any role" />
+              </select>
+            </label>
+            <label className="col-span-2">
+              <span className="label">Right now</span>
+              <select className="input" name="availability" defaultValue={availability ?? ""}>
+                <option value="">Anyone</option>
+                <option value="free">On no project</option>
+                <option value="booked">On a project</option>
+              </select>
+            </label>
+          </>
+        }
+      >
+        <h2 role="status" className="card mb-4 w-fit px-4 py-2 font-sans text-sm font-normal text-muted">
+          {people.length} {people.length === 1 ? "person" : "people"}
+        </h2>
+        {people.length === 0 ? (
+          <div className="card">
+            <Empty>Nobody matches. Try fewer filters.</Empty>
+          </div>
+        ) : (
+          <ul className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {people.map((p) => (
+              <PersonCard key={p.id} person={p} />
+            ))}
+          </ul>
+        )}
+      </LiveFilters>
     </>
   );
 }

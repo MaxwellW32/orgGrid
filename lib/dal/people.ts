@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { skills, staffingRequests, userSkills, users } from "@/db/schema";
 import { GuardError } from "@/lib/action-result";
 import { bookedUntil, capacityCheck, freeFrom, overlaps, type Booking } from "@/lib/capacity";
-import type { Role, SkillLevel } from "@/lib/constants";
+import { SKILL_LEVELS, type Role, type SkillLevel } from "@/lib/constants";
 import { today, type Day } from "@/lib/dates";
 import { bookingsFor } from "@/lib/dal/bookings";
 
@@ -52,13 +52,18 @@ export async function skillsOf(userIds: string[]): Promise<Map<string, PersonSki
 
 export type PeopleFilters = { q?: string; skillIds?: string[]; role?: Role; availability?: "free" | "booked"; includeInactive?: boolean };
 
+/** What someone typed, as words that each have to match something. */
+export const searchWords = (q: string) => q.split(/[\s,]+/).filter(Boolean).slice(0, 8);
+
 export async function listPeople(filters: PeopleFilters = {}): Promise<PersonRow[]> {
   const parts: SQL[] = [];
   if (!filters.includeInactive) parts.push(eq(users.active, true));
   if (filters.role) parts.push(eq(users.role, filters.role));
-  if (filters.q) {
-    const like = `%${filters.q}%`;
-    parts.push(sql`(${users.name} ilike ${like} or ${users.email} ilike ${like} or coalesce(${users.title}, '') ilike ${like} or coalesce(${users.location}, '') ilike ${like})`);
+  // Every word has to match, each anywhere: "python kingston" is someone in Kingston who knows Python.
+  for (const word of searchWords(filters.q ?? "")) {
+    const like = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+    parts.push(sql`(${users.name} ilike ${like} or ${users.email} ilike ${like} or coalesce(${users.title}, '') ilike ${like} or coalesce(${users.location}, '') ilike ${like}
+      or exists (select 1 from ${userSkills} inner join ${skills} on ${skills.id} = ${userSkills.skillId} where ${userSkills.userId} = ${users.id} and ${skills.name} ilike ${like}))`);
   }
   for (const skillId of filters.skillIds ?? []) {
     parts.push(sql`exists (select 1 from ${userSkills} where ${userSkills.userId} = ${users.id} and ${userSkills.skillId} = ${skillId})`);
@@ -112,11 +117,12 @@ export type Candidate = PersonRow & {
 };
 
 /**
- * Find people (the manager's search): active staff with every chosen skill, and whether they are free from
- * `from` (to `until`, or open-ended). Booked people are returned too, marked, so the manager sees why.
+ * Find people (the manager's search): active staff with every chosen skill who match what was typed, and whether they are
+ * free from `from` (to `until`, or open-ended). Booked people are returned too, marked, so the manager sees why. Free
+ * people first, then whoever is best at the chosen skills.
  */
-export async function findCandidates(input: { skillIds: string[]; from: Day; until: Day | null }): Promise<Candidate[]> {
-  const people = await listPeople({ skillIds: input.skillIds, role: "staff" });
+export async function findCandidates(input: { q?: string; skillIds: string[]; from: Day; until: Day | null }): Promise<Candidate[]> {
+  const people = await listPeople({ q: input.q, skillIds: input.skillIds, role: "staff" });
   const ids = people.map((p) => p.id);
   const pending = ids.length
     ? await db
@@ -125,6 +131,7 @@ export async function findCandidates(input: { skillIds: string[]; from: Day; unt
         .where(and(inArray(staffingRequests.userId, ids), eq(staffingRequests.status, "pending")))
     : [];
   const wanted = { start: input.from, end: input.until };
+  const strength = (p: PersonRow) => p.skills.filter((s) => input.skillIds.includes(s.skillId)).reduce((sum, s) => sum + SKILL_LEVELS.indexOf(s.level), 0);
   return people
     .map((p) => ({
       ...p,
@@ -132,7 +139,7 @@ export async function findCandidates(input: { skillIds: string[]; from: Day; unt
       bookedUntil: bookedUntil(p.bookings, input.from),
       pendingRequests: pending.filter((r) => r.userId === p.id && overlaps({ start: r.start, end: r.end }, wanted)).length,
     }))
-    .sort((a, b) => Number(b.available) - Number(a.available) || b.skills.length - a.skills.length || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(b.available) - Number(a.available) || strength(b) - strength(a) || b.skills.length - a.skills.length || a.name.localeCompare(b.name));
 }
 
 export async function allSkills() {
