@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History } from "@/components/history";
 import { CommentForm, EditTaskForm, NewSubtaskForm, StatusMenu } from "@/components/task-forms";
-import { TaskLine } from "@/components/task-list";
+import { TaskTree, WITH_PERSON } from "@/components/task-list";
 import { Due, Empty, Facts, FoldedSection, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
 import { formatMoment, today } from "@/lib/dates";
@@ -103,17 +103,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               actions={canSplit ? <NewSubtaskForm task={task} people={planner ? people : undefined} /> : null}
             >
               {subtasks.length === 0 ? <Empty>Big task? Split it into subtasks, each with its own due date.</Empty> : null}
-              <ul className="divide-y divide-line empty:hidden">
-                {subtasks.map((s) => (
-                  <li key={s.id} className="px-4 py-3">
-                    <TaskLine
-                      task={s}
-                      today={day}
-                      status={canWorkOnTask(viewer, access, s) && s.status !== "done" ? <StatusMenu key={s.status} taskId={s.id} status={s.status} title={s.title} /> : undefined}
-                    />
-                  </li>
-                ))}
-              </ul>
+              {subtasks.length ? (
+                <div className={`@container -mt-px ${WITH_PERSON}`}>
+                  <TaskTree tasks={subtasks.map((s) => ({ ...s, subtasks: [] }))} today={day} canMove={(s) => canWorkOnTask(viewer, access, s)} />
+                </div>
+              ) : null}
               {left ? <p className="border-t border-line px-4 py-3 text-sm text-muted">This task can be marked done once {left === 1 ? "the open subtask is" : `the ${left} open subtasks are`}.</p> : null}
             </Section>
           ) : null}
