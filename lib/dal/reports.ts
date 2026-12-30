@@ -6,7 +6,7 @@ import { assignments, deliverables, organizations, projects, tasks, users } from
 import type { Role } from "@/lib/constants";
 import { addDays, dayOf, today, weekStart, type Day } from "@/lib/dates";
 import { scopeWhere } from "@/lib/dal/scope-where";
-import { closedTiming, trackRecord, type Timing, type TrackRecord } from "@/lib/delivery";
+import { closedTiming, finishedByWeek, trackRecord, type FinishedWeek, type Timing, type TrackRecord } from "@/lib/delivery";
 import type { Scope } from "@/lib/scope";
 
 const parent = alias(tasks, "parent");
@@ -61,6 +61,23 @@ export async function peopleReport(since: Day | null, scope?: Scope): Promise<Pe
     const o = open.find((r) => r.assigneeId === p.id);
     return { ...p, ...trackRecord(mine), openNow: o?.open ?? 0, overdueNow: o?.overdue ?? 0 };
   });
+}
+
+/** Tasks finished in each of the last weeks, on time or late, for the chart on Reports. */
+export async function finishedWeeks(weeks: number, scope?: Scope): Promise<FinishedWeek[]> {
+  const day = today();
+  const first = addDays(weekStart(day), (1 - weeks) * 7);
+  const closed = await db
+    .select({ closedAt: tasks.closedAt, dueAtClose: tasks.dueAtClose })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    // A day early, for the hours between Jamaica's day and the database's; the counting goes by Jamaica's.
+    .where(and(scopeWhere(scope), eq(tasks.status, "done"), gte(tasks.closedAt, sql`${first}::date - interval '1 day'`)));
+  return finishedByWeek(
+    closed.flatMap((t) => (t.closedAt ? [{ closedAt: t.closedAt, dueAtClose: t.dueAtClose }] : [])),
+    day,
+    weeks,
+  );
 }
 
 export type DeliveredItem = {
