@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FindPeople } from "@/components/live-search";
 import { PlacePerson } from "@/components/staffing-forms";
 import { Empty, PageHeader, Section } from "@/components/ui";
 import { SKILL_LEVEL_LABEL } from "@/lib/constants";
 import { addDays, formatDay, isDay, today, weekStart } from "@/lib/dates";
-import { allSkills, findCandidates } from "@/lib/dal/people";
+import { allSkills, findCandidates, searchWords, type Candidate } from "@/lib/dal/people";
 import { projectsToStaff } from "@/lib/dal/projects";
 import { canSearchSkills, canStaff } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
@@ -19,17 +20,18 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
   const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const skillIds = list(params.skill);
+  const q = one(params.q)?.trim() ?? "";
   const nextMonday = addDays(weekStart(today()), 7);
   const from = isDay(one(params.from)) ? one(params.from)! : nextMonday;
   const untilRaw = one(params.until);
   const until = isDay(untilRaw) && untilRaw! >= from ? untilRaw! : null;
+  const freeOnly = one(params.free) === "1";
 
-  const [skills, projects] = await Promise.all([allSkills(), projectsToStaff(viewer)]);
+  const [skills, projects, candidates] = await Promise.all([allSkills(), projectsToStaff(viewer), findCandidates({ q, skillIds, from, until })]);
   const project = projects.find((p) => p.id === one(params.project));
-  const candidates = skillIds.length ? await findCandidates({ skillIds, from, until }) : [];
   const chosen = new Set(skillIds);
-  const available = candidates.filter((c) => c.available).length;
-  const categories = [...new Set(skills.map((s) => s.category ?? "Other"))].sort();
+  const free = candidates.filter((c) => c.available);
+  const shown = freeOnly ? free : candidates;
   const books = canStaff(viewer);
 
   return (
@@ -37,66 +39,23 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       <PageHeader
         crumbs={project ? [{ href: `/projects/${project.id}`, label: project.name }] : []}
         title={project ? `Find people for ${project.name}` : "Find people"}
-        subtitle={`Choose the skills you need and when. ${books ? "You can book anyone who is free." : "You can request anyone who is free; HR approves."}`}
+        subtitle={`Type or choose what you need; the list follows. ${books ? "You can book anyone who is free." : "You can request anyone who is free; HR approves."}`}
       />
-      <form className="card mb-6 p-5">
-        {project ? <input type="hidden" name="project" value={project.id} /> : null}
-        <fieldset>
-          <legend className="label">Skills</legend>
-          <p className="mb-3 text-sm text-muted">People need to have all the ones you choose.</p>
-          <div className="space-y-3">
-            {categories.map((category) => (
-              <div key={category} className="grid gap-x-4 gap-y-1 sm:grid-cols-[7rem_1fr]">
-                <span className="text-sm text-muted sm:pt-1.5">{category}</span>
-                <div className="flex flex-wrap gap-2">
-                  {skills
-                    .filter((s) => (s.category ?? "Other") === category)
-                    .map((s) => (
-                      <label
-                        key={s.id}
-                        className="flex cursor-pointer items-center rounded-full border border-line px-3 py-1 text-sm outline-brand hover:border-brand has-checked:border-brand has-checked:bg-brand has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 pointer-coarse:min-h-11"
-                      >
-                        <input type="checkbox" name="skill" value={s.id} defaultChecked={chosen.has(s.id)} className="sr-only" />
-                        {s.name}
-                      </label>
-                    ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </fieldset>
-        <div className="mt-5 flex flex-wrap items-end gap-3">
-          <label>
-            <span className="label">Free from</span>
-            <input className="input" type="date" name="from" defaultValue={from} />
-          </label>
-          <label>
-            <span className="label">Until (optional)</span>
-            <input className="input" type="date" name="until" defaultValue={until ?? ""} />
-          </label>
-          <button className="btn btn-primary">Search</button>
-        </div>
-      </form>
-
-      {skillIds.length === 0 ? null : (
-        <Section title={`${available} free, ${candidates.length - available} booked`}>
-          {candidates.length === 0 ? (
-            <Empty>Nobody has all of those skills. Try fewer.</Empty>
+      {projects.length === 0 ? <p className="card mb-6 px-4 py-3 text-sm text-muted">{books ? "Add a project first to book people on it." : "You need a project of your own before you can request people."}</p> : null}
+      <FindPeople key={project?.id ?? "any"} projectId={project?.id} skills={skills.map(({ id, name, category }) => ({ id, name, category }))} defaultFrom={nextMonday} found={shown.length} initial={{ q, skills: skillIds, from, until: until ?? "", free: freeOnly }}>
+        <Section title={<span role="status">{freeOnly ? `${free.length} free` : `${free.length} free, ${candidates.length - free.length} booked`}</span>}>
+          {shown.length === 0 ? (
+            <Empty>{candidates.length ? "Everyone who matches is booked on those dates." : "Nobody matches. Try fewer skills or another word."}</Empty>
           ) : (
             <ul className="divide-y divide-line">
-              {candidates.map((c) => (
+              {shown.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 py-4">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-64">
                     <Link className="link" href={`/people/${c.id}`}>
                       {c.name}
                     </Link>
                     <span className="text-muted"> · {c.title}</span>
-                    <div className="mt-1 text-sm">
-                      {c.skills
-                        .filter((s) => chosen.has(s.skillId))
-                        .map((s) => `${s.name} (${SKILL_LEVEL_LABEL[s.level].toLowerCase()})`)
-                        .join(", ")}
-                    </div>
+                    <Skills person={c} chosen={chosen} words={searchWords(q)} />
                     <div className="mt-1 text-sm text-muted">
                       {c.available
                         ? `Free from ${formatDay(from)}`
@@ -111,7 +70,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
                   {!c.available ? (
                     <span className="badge badge-muted">Booked</span>
                   ) : projects.length ? (
-                    <PlacePerson mode={books ? "book" : "request"} person={{ id: c.id, name: c.name }} projects={projects} from={from} until={until} defaultProject={project?.id} />
+                    <PlacePerson key={`${from} ${until}`} mode={books ? "book" : "request"} person={{ id: c.id, name: c.name }} projects={projects} from={from} until={until} defaultProject={project?.id} />
                   ) : (
                     <span className="badge badge-brand">Free</span>
                   )}
@@ -120,8 +79,23 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
             </ul>
           )}
         </Section>
-      )}
-      {projects.length === 0 ? <p className="card px-4 py-3 text-sm text-muted">{books ? "Add a project first to book people on it." : "You need a project of your own before you can request people."}</p> : null}
+      </FindPeople>
     </>
+  );
+}
+
+/** What was asked for first and in bold, then what else they know. */
+function Skills({ person, chosen, words }: { person: Candidate; chosen: Set<string>; words: string[] }) {
+  if (person.skills.length === 0) return <div className="mt-1 text-sm text-muted">No skills listed</div>;
+  const asked = (s: Candidate["skills"][number]) => chosen.has(s.skillId) || words.some((w) => s.name.toLowerCase().includes(w.toLowerCase()));
+  const label = (s: Candidate["skills"][number]) => `${s.name} (${SKILL_LEVEL_LABEL[s.level].toLowerCase()})`;
+  const first = person.skills.filter(asked);
+  const rest = person.skills.filter((s) => !asked(s));
+  return (
+    <div className="mt-1 text-sm">
+      {first.length ? <strong>{first.map(label).join(", ")}</strong> : null}
+      {first.length && rest.length ? ", " : null}
+      <span className={first.length ? "text-muted" : ""}>{rest.map(label).join(", ")}</span>
+    </div>
   );
 }
