@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { EditOrganizationForm, NewProjectForm } from "@/components/client-forms";
+import { EditOrganizationForm } from "@/components/client-forms";
 import { History } from "@/components/history";
 import { Empty, FoldedSection, LinkIf, PageHeader, Progress, ProjectStatusBadge, Section } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
-import { formatDay, today } from "@/lib/dates";
+import { formatDay } from "@/lib/dates";
 import { historyOf } from "@/lib/dal/audit";
-import { allProjectsForChart, getOrganization, managers, openableProjects, projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
+import { allProjectsForChart, getOrganization, openableProjects, projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
 import { canManageClients } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
@@ -21,10 +22,9 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
   });
   const manage = canManageClients(viewer);
   // Everyone sees the client's projects by name (the org chart); details open only where they may.
-  const [projects, canOpen, managerList, history] = await Promise.all([
+  const [projects, canOpen, history] = await Promise.all([
     manage ? visibleProjects(viewer, { organizationId: id, includeClosed: true }) : allProjectsForChart().then((all) => all.filter((p) => p.organizationId === id)),
     openableProjects(viewer),
-    manage ? managers() : Promise.resolve([]),
     manage ? historyOf("organization", id) : Promise.resolve([]),
   ]);
   const ids = projects.map((p) => p.id);
@@ -57,7 +57,9 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
           manage ? (
             <>
               <EditOrganizationForm org={org} />
-              <NewProjectForm organizationId={id} clientName={org.name} managers={managerList} defaultStart={today()} />
+              <Link className="btn btn-primary" href={`/organizations/${id}/new-project`}>
+                Add project
+              </Link>
             </>
           ) : null
         }

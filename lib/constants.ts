@@ -43,4 +43,6 @@ export const LIMITS = {
   text: 5000,
   comment: 4000,
   sowBytes: 10 * 1024 * 1024,
+  /** About 60 pages. */
+  sowText: 200_000,
 } as const;

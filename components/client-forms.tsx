@@ -1,6 +1,6 @@
 "use client";
 
-import { createOrganization, createProject, updateOrganization, updateProject, uploadSow } from "@/actions/organizations";
+import { createOrganization, updateOrganization, updateProject } from "@/actions/organizations";
 import { createPerson, createSkill, deleteSkill, removeSkill, renameSkill, setPersonActive, setSkill, updatePerson } from "@/actions/people";
 import { ActionForm, Choices, Field, FORM_GRID, FormButtons, SubmitButton } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
@@ -65,52 +65,33 @@ export function EditOrganizationForm({ org }: { org: OrgValues & { id: string } 
 
 type ProjectValues = { id?: string; name?: string; description?: string | null; managerId?: string | null; startDate?: string; endDate?: string | null; status?: ProjectStatus };
 
-function ProjectFields({ project, managers, defaultStart }: { project?: ProjectValues; managers: Option[]; defaultStart?: string }) {
+function ProjectFields({ project, managers }: { project: ProjectValues; managers: Option[] }) {
   return (
     <>
       <Field label="Project name" wide>
-        <input className="input" name="name" defaultValue={project?.name ?? ""} required autoFocus />
+        <input className="input" name="name" defaultValue={project.name ?? ""} required autoFocus />
       </Field>
       <Field label="Manager">
-        <select className="input" name="managerId" defaultValue={project?.managerId ?? ""}>
+        <select className="input" name="managerId" defaultValue={project.managerId ?? ""}>
           <option value="">No manager yet</option>
           <Choices items={managers} />
         </select>
       </Field>
       <Field label="Status">
-        <select className="input" name="status" defaultValue={project?.status ?? "active"}>
+        <select className="input" name="status" defaultValue={project.status ?? "active"}>
           <Choices items={labelled(PROJECT_STATUSES, PROJECT_STATUS_LABEL)} />
         </select>
       </Field>
       <Field label="Starts">
-        <input className="input" type="date" name="startDate" defaultValue={project?.startDate ?? defaultStart ?? ""} required />
+        <input className="input" type="date" name="startDate" defaultValue={project.startDate ?? ""} required />
       </Field>
       <Field label="Ends (optional)">
-        <input className="input" type="date" name="endDate" defaultValue={project?.endDate ?? ""} />
+        <input className="input" type="date" name="endDate" defaultValue={project.endDate ?? ""} />
       </Field>
       <Field label="Description" wide>
-        <textarea className="input" name="description" rows={3} defaultValue={project?.description ?? ""} />
+        <textarea className="input" name="description" rows={3} defaultValue={project.description ?? ""} />
       </Field>
     </>
-  );
-}
-
-const SOW_TYPES = ".pdf,.doc,.docx,.txt,.md";
-
-export function NewProjectForm({ organizationId, clientName, managers, defaultStart }: { organizationId: string; clientName: string; managers: Option[]; defaultStart: string }) {
-  return (
-    <Dialog trigger="Add project" title={`New project for ${clientName}`} className="btn btn-primary">
-      {(close) => (
-        <ActionForm action={createProject} className={FORM_GRID} onDone={close}>
-          <input type="hidden" name="organizationId" value={organizationId} />
-          <ProjectFields managers={managers} defaultStart={defaultStart} />
-          <Field label="Statement of work (optional)" hint="A PDF or document, up to 10 MB. You can add it later." wide>
-            <input className="input" type="file" name="sow" accept={SOW_TYPES} />
-          </Field>
-          <FormButtons submit="Create project" close={close} />
-        </ActionForm>
-      )}
-    </Dialog>
   );
 }
 
@@ -122,22 +103,6 @@ export function ProjectEditForm({ project, managers }: { project: ProjectValues 
           <input type="hidden" name="id" value={project.id} />
           <ProjectFields project={project} managers={managers} />
           <FormButtons submit="Save" close={close} />
-        </ActionForm>
-      )}
-    </Dialog>
-  );
-}
-
-export function SowUploadForm({ projectId, hasSow }: { projectId: string; hasSow: boolean }) {
-  return (
-    <Dialog trigger={hasSow ? "Replace" : "Upload"} title={hasSow ? "Upload a newer version" : "Upload the statement of work"} className="btn btn-sm">
-      {(close) => (
-        <ActionForm action={uploadSow} className={FORM_GRID} onDone={close}>
-          <input type="hidden" name="projectId" value={projectId} />
-          <Field label="File" hint={`A PDF or document, up to 10 MB.${hasSow ? " The current version is kept." : ""}`} wide>
-            <input className="input" type="file" name="sow" required accept={SOW_TYPES} />
-          </Field>
-          <FormButtons submit="Upload" close={close} />
         </ActionForm>
       )}
     </Dialog>

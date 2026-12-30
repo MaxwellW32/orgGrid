@@ -26,6 +26,11 @@ const contentSecurityPolicy = `
 const releaseId = process.env.PLANHR_RELEASE_ID;
 const nextConfig: NextConfig = {
   ...(releaseId ? { deploymentId: releaseId, generateBuildId: async () => releaseId, assetPrefix: "/planhr-assets" } : {}),
+  // They read Word and PDF files on the server (lib/sow-text.ts) and don't survive being bundled.
+  serverExternalPackages: ["mammoth", "unpdf"],
+  // Development only: a page once opened stays compiled. Compiling it again reloads every open page, which loses what
+  // someone is waiting for (two people signed in side by side, one asking AI for something).
+  onDemandEntries: { maxInactiveAge: 4 * 60 * 60 * 1000, pagesBufferLength: 100 },
   experimental: {
     // A SOW upload is up to 10 MB (LIMITS.sowBytes); nginx allows 15 MB (scripts/deploy/server-setup.sh).
     serverActions: { bodySizeLimit: "12mb" },
