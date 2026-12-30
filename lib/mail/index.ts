@@ -20,13 +20,14 @@ export function providerFor(to: string): MailProvider | null {
   return nodemailerProvider;
 }
 
-/** Sends one email. Throws when delivery fails so the caller can tell the user. */
-export async function sendMail(message: MailMessage): Promise<void> {
+/** Sends one email; false when nothing here can deliver it. Throws when delivery fails so the caller can tell the user. */
+export async function sendMail(message: MailMessage): Promise<boolean> {
   const provider = providerFor(message.to);
   if (provider === null) {
     log.warn("mail.skipped", { to: message.to, subject: message.subject, reason: isTestEmail(message.to) ? "test address" : "smtp not configured" });
-    return;
+    return false;
   }
   await provider.send(message);
   log.info("mail.sent", { provider: provider.name, to: message.to, subject: message.subject });
+  return true;
 }

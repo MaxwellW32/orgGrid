@@ -165,6 +165,10 @@ export function NewPersonForm({ people }: { people: Option[] }) {
       {(close) => (
         <ActionForm action={createPerson} className={FORM_GRID} onDone={close}>
           <PersonFields people={people} />
+          <label className="col-span-full flex items-center gap-2">
+            <input type="checkbox" name="invite" defaultChecked className="size-4 accent-brand" />
+            Email them an invite
+          </label>
           <FormButtons submit="Add person" close={close} />
         </ActionForm>
       )}

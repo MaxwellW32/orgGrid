@@ -27,7 +27,7 @@ async function main() {
     return;
   }
   const id = crypto.randomUUID();
-  await pool.query("insert into users (id, name, email, role) values ($1, $2, $3, $4)", [id, name, address, role]);
+  await pool.query("insert into users (id, name, email, role, email_verified) values ($1, $2, $3, $4, true)", [id, name, address, role]);
   await pool.query(
     "insert into audit_log (id, entity_type, entity_id, action, summary) values ($1, 'user', $2, 'created', $3)",
     [crypto.randomUUID(), id, `Added ${name} (${role}) from the command line`],

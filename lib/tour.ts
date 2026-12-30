@@ -25,7 +25,7 @@ export function tourFor(viewer: Viewer): TourStep[] {
     { href: "/find", title: "Find the right person", text: `Pick the skills and dates you need to see who is free, then ${books ? "book them" : "ask HR for them"} from the same page.` },
     { href: "/people", title: "Everyone here", text: "Look someone up to see what they know and what they are on. Keep your own skills up to date on your profile." },
     { href: `/reports/people/${viewer.userId}`, title: "Your record", text: "What you delivered, week by week, and whether it was on time." },
-    { href: "/admin", title: "Set people up", text: "Add people, change roles and see every change anyone made." },
+    { href: "/admin", title: "Set people up", text: "Add people and invite them, change roles, and see every change anyone made." },
   ];
   const menu = new Set(navFor(viewer).map((item) => item.href));
   return steps.filter((step) => menu.has(step.href));

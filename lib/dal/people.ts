@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, min, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { skills, staffingRequests, userSkills, users } from "@/db/schema";
+import { sessions, skills, staffingRequests, userSkills, users } from "@/db/schema";
 import { GuardError } from "@/lib/action-result";
 import { bookedUntil, capacityCheck, freeFrom, overlaps, type Booking } from "@/lib/capacity";
 import { SKILL_LEVELS, type Role, type SkillLevel } from "@/lib/constants";
@@ -102,6 +102,24 @@ export async function listPeople(filters: PeopleFilters = {}): Promise<PersonRow
   if (filters.availability === "free") return people.filter((p) => p.currentProjects.length === 0);
   if (filters.availability === "booked") return people.filter((p) => p.currentProjects.length > 0);
   return people;
+}
+
+export type Access = { email: string; state: "joined" | "invited" | "added"; at: Date | null };
+
+/** Whether each person has signed in yet, was sent an invite, or was only added: for the Admin page. */
+export async function accessOf(): Promise<Map<string, Access>> {
+  const [rows, signedIn] = await Promise.all([
+    db.select({ id: users.id, email: sql<string>`lower(${users.email})`, invitedAt: users.invitedAt, joinedAt: users.joinedAt }).from(users),
+    // Whoever signed in before `joined_at` existed, and the test accounts, which sign in their own way.
+    db.select({ id: sessions.userId, at: min(sessions.createdAt) }).from(sessions).groupBy(sessions.userId),
+  ]);
+  const first = new Map(signedIn.map((s) => [s.id, s.at]));
+  return new Map(
+    rows.map((r): [string, Access] => {
+      const joined = r.joinedAt ?? first.get(r.id) ?? null;
+      return [r.id, { email: r.email, ...(joined ? { state: "joined", at: joined } : r.invitedAt ? { state: "invited", at: r.invitedAt } : { state: "added", at: null }) }];
+    }),
+  );
 }
 
 export async function getPerson(id: string): Promise<PersonRow> {
