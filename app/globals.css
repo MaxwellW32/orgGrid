@@ -176,15 +176,16 @@
     @apply font-heading text-xl font-semibold;
   }
 
-  /* Shared page artwork; navigation keeps its own opaque surface. */
+  /* Shared page artwork: the brand's blue and coral mountains on a warm glow. Navigation keeps its own opaque surface. */
   .peak-backdrop {
     @apply pointer-events-none fixed inset-0 -z-10 bg-page;
+    background-image:
+      radial-gradient(circle at 92% 88%, --alpha(var(--color-glacier) / 30%) 0, transparent 24rem),
+      radial-gradient(circle at 8% 12%, --alpha(var(--color-brand-soft) / 30%) 0, transparent 18rem);
   }
   .peak-backdrop::after {
-    @apply absolute inset-0 opacity-30;
-    background:
-      radial-gradient(circle at 92% 88%, var(--color-glacier) 0, transparent 24rem),
-      radial-gradient(circle at 8% 12%, var(--color-brand-soft) 0, transparent 18rem);
+    @apply absolute inset-0 opacity-50;
+    background: url("/mountain-background.svg") right bottom / auto min(700px, 45vw) no-repeat;
     content: "";
   }
 
