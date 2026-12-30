@@ -5,7 +5,9 @@ import { db } from "@/db";
 import { comments, deliverables, organizations, projects, tasks, users } from "@/db/schema";
 import { GuardError } from "@/lib/action-result";
 import type { DeliverableState, TaskStatus } from "@/lib/constants";
+import { scopeWhere } from "@/lib/dal/scope-where";
 import { nestSubtasks } from "@/lib/delivery";
+import type { Scope } from "@/lib/scope";
 
 export type TaskRow = {
   id: string;
@@ -74,9 +76,9 @@ export function tasksOfProject(projectId: string): Promise<TaskRow[]> {
   return baseTasks().where(eq(tasks.projectId, projectId)).orderBy(...dueOrder);
 }
 
-export function tasksOfPerson(userId: string, opts: { includeDone?: boolean } = {}): Promise<TaskRow[]> {
+export function tasksOfPerson(userId: string, opts: { includeDone?: boolean; scope?: Scope } = {}): Promise<TaskRow[]> {
   return baseTasks()
-    .where(and(eq(tasks.assigneeId, userId), opts.includeDone ? undefined : ne(tasks.status, "done")))
+    .where(and(eq(tasks.assigneeId, userId), opts.includeDone ? undefined : ne(tasks.status, "done"), scopeWhere(opts.scope)))
     .orderBy(...dueOrder);
 }
 

@@ -3,7 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Empty, LinkIf, PageHeader, Progress, ProjectStatusBadge, Section, Views } from "@/components/ui";
 import { listProjects, openableProjects, projectProgress } from "@/lib/dal/projects";
+import { getScope } from "@/lib/dal/scope";
+import { canManageClients } from "@/lib/permissions";
 import { PROJECT_SORTS, sortFrom, sortProjects } from "@/lib/project-sort";
+import { inScope } from "@/lib/scope";
 import { requireViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -12,16 +15,31 @@ export const metadata: Metadata = { title: "Projects" };
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string }> }) {
   const viewer = await requireViewer();
   const params = await searchParams;
-  const sort = sortFrom(params.sort);
+  const { clientId, clientName } = await getScope(viewer);
+  // All of the picked client's projects, also when one of them is picked: this is the list to see them in.
+  const sorts = PROJECT_SORTS.filter((s) => !clientId || s.key !== "client");
+  const sort = sorts.find((s) => s.key === sortFrom(params.sort))?.key ?? "name";
   const dir = params.dir === "desc" ? "desc" : "asc";
-  const [all, canOpen] = await Promise.all([listProjects(viewer), openableProjects(viewer)]);
+  const [every, canOpen] = await Promise.all([listProjects(viewer), openableProjects(viewer)]);
+  const all = every.filter(inScope({ clientId, projectId: null }));
   const progress = await projectProgress(all.map((p) => p.id));
   const projects = sortProjects(all, sort, dir);
   const Arrow = dir === "asc" ? ArrowUp : ArrowDown;
   const ariaSort = (key: string) => (key === sort ? (dir === "asc" ? "ascending" : "descending") : undefined);
   return (
     <>
-      <PageHeader title="Projects" subtitle="Who leads each project, which client it is for, and how far it is." />
+      <PageHeader
+        kind={clientName ?? undefined}
+        title="Projects"
+        subtitle={clientId ? "Who leads each project, and how far it is." : "Who leads each project, which client it is for, and how far it is."}
+        actions={
+          clientId && canManageClients(viewer) ? (
+            <Link className="btn btn-primary" href={`/organizations/${clientId}/new-project`}>
+              Add project
+            </Link>
+          ) : null
+        }
+      />
       <Section
         title={`${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
         actions={
@@ -30,7 +48,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             {/* Choosing the current one again turns the order round. */}
             <Views
               label="Sort by"
-              items={PROJECT_SORTS.map(({ key, label }) => ({
+              items={sorts.map(({ key, label }) => ({
                 href: `/projects?sort=${key}${key === sort && dir === "asc" ? "&dir=desc" : ""}`,
                 label:
                   key === sort ? (
@@ -48,14 +66,14 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         }
       >
         {projects.length === 0 ? (
-          <Empty>No projects yet. HR adds them from a client&apos;s page.</Empty>
+          <Empty>{clientName ? `${clientName} has no projects yet.` : "No projects yet. HR adds them from a client's page."}</Empty>
         ) : (
           <table className="table table-stack">
             <thead>
               <tr>
                 <th aria-sort={ariaSort("name")}>Project</th>
                 <th aria-sort={ariaSort("manager")}>Manager</th>
-                <th aria-sort={ariaSort("client")}>Client</th>
+                {clientId ? null : <th aria-sort={ariaSort("client")}>Client</th>}
                 <th aria-sort={ariaSort("status")}>Status</th>
                 <th>Deliverables</th>
               </tr>
@@ -71,11 +89,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       </LinkIf>
                     </td>
                     <td data-label="Manager">{p.managerName ?? <span className="text-muted">None yet</span>}</td>
-                    <td data-label="Client">
-                      <Link className="hover:text-brand hover:underline" href={`/organizations/${p.organizationId}`}>
-                        {p.organizationName}
-                      </Link>
-                    </td>
+                    {clientId ? null : (
+                      <td data-label="Client">
+                        <Link className="hover:text-brand hover:underline" href={`/organizations/${p.organizationId}`}>
+                          {p.organizationName}
+                        </Link>
+                      </td>
+                    )}
                     <td data-label="Status">
                       <ProjectStatusBadge status={p.status} />
                     </td>

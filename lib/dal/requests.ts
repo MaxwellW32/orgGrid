@@ -4,7 +4,9 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { organizations, projects, staffingRequests, users } from "@/db/schema";
 import type { RequestStatus } from "@/lib/constants";
+import { scopeWhere } from "@/lib/dal/scope-where";
 import type { Viewer } from "@/lib/permissions";
+import type { Scope } from "@/lib/scope";
 
 export type RequestRow = {
   id: string;
@@ -31,7 +33,7 @@ const requester = alias(users, "requester");
 const decider = alias(users, "decider");
 
 /** HR and admins see every request; a manager sees the ones they made. */
-export async function listRequests(viewer: Viewer, statuses: RequestStatus[]): Promise<RequestRow[]> {
+export async function listRequests(viewer: Viewer, statuses: RequestStatus[], scope?: Scope): Promise<RequestRow[]> {
   const parts: SQL[] = [inArray(staffingRequests.status, statuses)];
   if (viewer.role !== "hr" && viewer.role !== "admin") parts.push(eq(staffingRequests.requestedById, viewer.userId));
   return db
@@ -60,7 +62,7 @@ export async function listRequests(viewer: Viewer, statuses: RequestStatus[]): P
     .innerJoin(person, eq(person.id, staffingRequests.userId))
     .leftJoin(requester, eq(requester.id, staffingRequests.requestedById))
     .leftJoin(decider, eq(decider.id, staffingRequests.decidedById))
-    .where(and(...parts))
+    .where(and(...parts, scopeWhere(scope)))
     .orderBy(desc(staffingRequests.createdAt))
     .limit(200);
 }

@@ -5,7 +5,9 @@ import { db } from "@/db";
 import { assignments, deliverables, organizations, projects, tasks, users } from "@/db/schema";
 import type { Role } from "@/lib/constants";
 import { addDays, dayOf, today, weekStart, type Day } from "@/lib/dates";
+import { scopeWhere } from "@/lib/dal/scope-where";
 import { closedTiming, trackRecord, type Timing, type TrackRecord } from "@/lib/delivery";
+import type { Scope } from "@/lib/scope";
 
 const parent = alias(tasks, "parent");
 
@@ -21,7 +23,8 @@ export type PersonReportRow = TrackRecord & {
   openNow: number;
 };
 
-export async function peopleReport(since: Day | null): Promise<PersonReportRow[]> {
+/** `scope` counts only the work done for that client or project. */
+export async function peopleReport(since: Day | null, scope?: Scope): Promise<PersonReportRow[]> {
   const people = await db
     .select({ id: users.id, name: users.name, title: users.title, role: users.role })
     .from(users)
@@ -32,8 +35,10 @@ export async function peopleReport(since: Day | null): Promise<PersonReportRow[]
   const closed = await db
     .select({ assigneeId: tasks.assigneeId, closedAt: tasks.closedAt, dueAtClose: tasks.dueAtClose })
     .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(
       and(
+        scopeWhere(scope),
         inArray(tasks.assigneeId, ids),
         eq(tasks.status, "done"),
         isNotNull(tasks.closedAt),
@@ -48,7 +53,8 @@ export async function peopleReport(since: Day | null): Promise<PersonReportRow[]
       overdue: sql<number>`count(*) filter (where ${tasks.dueDate} < ${day})::int`,
     })
     .from(tasks)
-    .where(and(inArray(tasks.assigneeId, ids), ne(tasks.status, "done")))
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .where(and(scopeWhere(scope), inArray(tasks.assigneeId, ids), ne(tasks.status, "done")))
     .groupBy(tasks.assigneeId);
   return people.map((p) => {
     const mine = closed.filter((c) => c.assigneeId === p.id).map((c) => ({ closedAt: c.closedAt!, dueAtClose: c.dueAtClose }));
