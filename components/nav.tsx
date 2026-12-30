@@ -12,7 +12,7 @@ const HOME_OF: [string, string][] = [
 ];
 
 /** The side menu; on a phone, a bar with the logo and a Menu button that opens it. */
-export function Nav({ groups, brand, footer }: { groups: NavGroup[]; brand: ReactNode; footer: ReactNode }) {
+export function Nav({ groups, brand, pickers, footer }: { groups: NavGroup[]; brand: ReactNode; /** On a phone they stay in the bar, outside the folded menu. */ pickers?: ReactNode; footer: ReactNode }) {
   const pathname = usePathname();
   // Open for the page it was opened on: going anywhere closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -28,10 +28,11 @@ export function Nav({ groups, brand, footer }: { groups: NavGroup[]; brand: Reac
             {open ? "Close" : "Menu"}
           </button>
         </div>
-        <div id="main-menu" className={`min-h-0 grow flex-col overflow-y-auto lg:flex ${open ? "flex" : "hidden"}`}>
+        {pickers}
+        <div id="main-menu" className={`min-h-0 grow flex-col overflow-y-auto ${pickers ? "border-t border-line" : ""} lg:flex ${open ? "flex" : "hidden"}`}>
           <nav aria-label="Main" className="grow px-3 pb-4">
             {groups.map((group, i) => (
-              <div key={group.label ?? i} className="mt-3 first:mt-1">
+              <div key={group.label ?? i} className={`mt-3 ${pickers ? "" : "first:mt-1"}`}>
                 {group.label ? <div className="px-3 pb-1 text-xs text-muted">{group.label}</div> : null}
                 {group.items.map((item) => {
                   const active = home === item.href || home.startsWith(`${item.href}/`);

@@ -8,6 +8,7 @@ import { addDays, formatDay, today } from "@/lib/dates";
 import { runningProjectsHealth } from "@/lib/dal/health";
 import { openableProjects } from "@/lib/dal/projects";
 import { peopleReport, sinceFor } from "@/lib/dal/reports";
+import { getScope, type ViewerScope } from "@/lib/dal/scope";
 import { troubles, verdict, worstFirst, type Health } from "@/lib/health";
 import { canSeeReports, type Viewer } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
@@ -26,11 +27,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (!canSeeReports(viewer)) redirect(`/reports/people/${viewer.userId}`);
   const params = await searchParams;
   const byPerson = params.view === "people";
+  const scope = await getScope(viewer);
   return (
     <>
       <PageHeader
+        kind={scope.label ?? undefined}
         title="Reports"
-        subtitle={byPerson ? "Whether people finish on time, by the due date a task had when it was finished." : "How every client's projects are going, and what the ones in trouble need."}
+        subtitle={byPerson ? "Whether people finish on time, by the due date a task had when it was finished." : "How the projects are going, and what the ones in trouble need."}
         actions={
           <Views
             label="Report"
@@ -41,14 +44,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           />
         }
       />
-      {byPerson ? <People range={params.range} /> : <Projects viewer={viewer} />}
+      {byPerson ? <People range={params.range} scope={scope} /> : <Projects viewer={viewer} scope={scope} />}
     </>
   );
 }
 
-async function People({ range: key }: { range?: string }) {
+async function People({ range: key, scope }: { range?: string; scope: ViewerScope }) {
   const range = sinceFor(key);
-  const people = await peopleReport(range.since);
+  const people = await peopleReport(range.since, scope);
   // Nobody with nothing finished and nothing open: a row of zeros says nothing.
   const rows = people.filter((p) => p.delivered || p.openNow);
   const onTime = people.reduce((sum, p) => sum + p.onTime, 0);
@@ -103,7 +106,7 @@ async function People({ range: key }: { range?: string }) {
           </table>
         )}
       </Section>
-      {rows.length < people.length ? (
+      {rows.length < people.length && !scope.label ? (
         <p className="card px-4 py-3 text-xs text-muted">
           {people.length - rows.length} people with nothing finished in this period and nothing open aren&apos;t listed.
         </p>
@@ -113,8 +116,8 @@ async function People({ range: key }: { range?: string }) {
 }
 
 /** Is everything okay, and if not, which project needs help? The worst comes first. */
-async function Projects({ viewer }: { viewer: Viewer }) {
-  const [all, canOpen] = await Promise.all([runningProjectsHealth(), openableProjects(viewer)]);
+async function Projects({ viewer, scope }: { viewer: Viewer; scope: ViewerScope }) {
+  const [all, canOpen] = await Promise.all([runningProjectsHealth(scope), openableProjects(viewer)]);
   const rows = worstFirst(all);
   const day = today();
   const by = (...healths: Health[]) => rows.filter((p) => healths.includes(p.health.health));
@@ -125,7 +128,7 @@ async function Projects({ viewer }: { viewer: Viewer }) {
   if (rows.length === 0) {
     return (
       <div className="card">
-        <Empty>No running projects.</Empty>
+        <Empty>{scope.label ? `${scope.clientName} has no running projects.` : "No running projects."}</Empty>
       </div>
     );
   }
@@ -149,7 +152,7 @@ async function Projects({ viewer }: { viewer: Viewer }) {
           <NameList empty="Nothing is due in the next two weeks." rows={soon.map((p) => ({ ...names([p])[0]!, note: `${p.organizationName} · ${p.health.next!.title}`, fact: formatDay(p.health.next!.dueDate) }))} />
         </StatList>
       </div>
-      <Section title="Projects by client" actions={<WorkLegend />}>
+      <Section title={scope.projectId ? "Project" : scope.clientId ? "Projects" : "Projects by client"} actions={<WorkLegend />}>
         <ClientHealthList rows={rows} canOpen={canOpen} />
       </Section>
       <p className="card px-4 py-3 text-xs text-muted">Off track: a deliverable is late, a task is blocked, or the end date has passed. Needs attention: a task is late, or there is no manager, team or plan yet.</p>

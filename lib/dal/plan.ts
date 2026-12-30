@@ -8,6 +8,8 @@ import type { TaskStatus } from "@/lib/constants";
 import { addDays, dayOf, isDay, today, weekStart, type Day } from "@/lib/dates";
 import { weekState, type WeekState } from "@/lib/delivery";
 import { listPeople, type PersonRow } from "@/lib/dal/people";
+import { scopeWhere } from "@/lib/dal/scope-where";
+import type { Scope } from "@/lib/scope";
 
 // The weekly plan: people down the side, weeks across (the spreadsheet the client keeps today).
 
@@ -25,7 +27,7 @@ export type PlanCell = {
 export type PlanRow = { person: Pick<PersonRow, "id" | "name" | "title" | "role">; cells: PlanCell[] };
 
 /** `start` is the Monday of the first week shown (this week when left out). */
-export type PlanFilters = { projectId?: string; managerId?: string; skillId?: string; start?: Day; weeks?: number };
+export type PlanFilters = { /** Only people on, or leading, one of these projects that week. */ scope?: Scope; managerId?: string; skillId?: string; start?: Day; weeks?: number };
 
 const parent = alias(tasks, "parent");
 
@@ -42,7 +44,11 @@ export async function weeklyPlan(filters: PlanFilters = {}): Promise<{ weeks: Da
     (p) => p.role === "staff" || p.role === "manager",
   );
   const window = { start: first, end: last };
-  if (filters.projectId) people = people.filter((p) => p.bookings.some((b) => b.projectId === filters.projectId && overlaps(b, window)));
+  const only = scopeWhere(filters.scope);
+  if (only) {
+    const theirs = new Set((await db.select({ id: projects.id }).from(projects).where(only)).map((r) => r.id));
+    people = people.filter((p) => p.bookings.some((b) => theirs.has(b.projectId) && overlaps(b, window)));
+  }
   if (filters.managerId) {
     const managed = new Set((await db.select({ id: projects.id }).from(projects).where(eq(projects.managerId, filters.managerId))).map((r) => r.id));
     people = people.filter((p) => p.id === filters.managerId || p.bookings.some((b) => managed.has(b.projectId) && overlaps(b, window)));

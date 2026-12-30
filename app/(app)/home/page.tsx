@@ -9,7 +9,9 @@ import { addDays, formatDay, today, type Day } from "@/lib/dates";
 import { deliverablesOf, tasksOfPerson } from "@/lib/dal/delivery";
 import { weeklyPlan, weekFrom } from "@/lib/dal/plan";
 import { openableProjects, projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
+import { getScope, type ViewerScope } from "@/lib/dal/scope";
 import type { Viewer } from "@/lib/permissions";
+import { inScope, type Scope } from "@/lib/scope";
 import { tourFor } from "@/lib/tour";
 import { requireViewer, signInKey } from "@/lib/viewer";
 
@@ -18,24 +20,35 @@ export const metadata: Metadata = { title: "Home" };
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const viewer = await requireViewer();
   const week = weekFrom((await searchParams).week);
+  const scope = await getScope(viewer);
   return (
     <>
       <PageHeader
         pinActions
-        title={`Hello, ${viewer.name.split(" ")[0]}`}
+        kind={scope.projectName ? scope.clientName! : undefined}
+        title={scope.projectName ?? scope.clientName ?? `Hello, ${viewer.name.split(" ")[0]}`}
         subtitle={formatDay(today(), true)}
-        actions={<Tour key={viewer.userId} userId={viewer.userId} signIn={await signInKey()} steps={tourFor(viewer)} />}
+        actions={
+          <>
+            {scope.label ? (
+              <Link className="btn" href={scope.projectId ? `/projects/${scope.projectId}` : `/organizations/${scope.clientId}`}>
+                {scope.projectId ? "Open project" : "Client details"}
+              </Link>
+            ) : null}
+            <Tour key={viewer.userId} userId={viewer.userId} signIn={await signInKey()} steps={tourFor(viewer)} />
+          </>
+        }
       />
-      {viewer.role === "manager" ? <ManagerHome viewer={viewer} week={week} /> : null}
+      {viewer.role === "manager" ? <ManagerHome viewer={viewer} week={week} scope={scope} /> : null}
       {viewer.role === "staff" ? <StaffHome viewer={viewer} /> : null}
-      {viewer.role === "hr" || viewer.role === "admin" ? <StaffingHome viewer={viewer} /> : null}
+      {viewer.role === "hr" || viewer.role === "admin" ? <StaffingHome viewer={viewer} scope={scope} /> : null}
     </>
   );
 }
 
 /** Everyone's week, or a manager's own team's: whoever needs attention first, the rest a click away. */
-async function WeekSection({ viewer, week, managerId }: { viewer: Viewer; week: Day; managerId?: string }) {
-  const [plan, canOpen] = await Promise.all([weeklyPlan({ start: week, managerId }), openableProjects(viewer)]);
+async function WeekSection({ viewer, week, managerId, scope }: { viewer: Viewer; week: Day; managerId?: string; scope: Scope }) {
+  const [plan, canOpen] = await Promise.all([weeklyPlan({ start: week, managerId, scope }), openableProjects(viewer)]);
   const planHref = (extra: Record<string, string>) => `/plan?${new URLSearchParams({ ...(managerId ? { manager: managerId } : {}), ...extra })}`;
   return (
     <Section
@@ -53,15 +66,15 @@ async function WeekSection({ viewer, week, managerId }: { viewer: Viewer; week: 
 }
 
 /** Deliverables front and centre: what has to be delivered, by whom, by when. */
-async function ManagerHome({ viewer, week }: { viewer: Viewer; week: Day }) {
-  const projects = (await visibleProjects(viewer)).filter((p) => p.managerId === viewer.userId);
+async function ManagerHome({ viewer, week, scope }: { viewer: Viewer; week: Day; scope: ViewerScope }) {
+  const projects = (await visibleProjects(viewer)).filter((p) => p.managerId === viewer.userId && inScope(scope)(p));
   const ids = projects.map((p) => p.id);
   const [progress, team, open] = await Promise.all([projectProgress(ids), projectTeam(ids), deliverablesOf(ids, { openOnly: true })]);
   const day = today();
   if (projects.length === 0) {
     return (
       <Section title="Your projects">
-        <Empty>You aren&apos;t managing a project yet. HR assigns managers to projects.</Empty>
+        <Empty>{scope.label ? `You don't lead ${scope.projectName ?? `a project for ${scope.clientName}`}.` : "You aren't managing a project yet. HR assigns managers to projects."}</Empty>
       </Section>
     );
   }
@@ -144,7 +157,7 @@ async function ManagerHome({ viewer, week }: { viewer: Viewer; week: Day }) {
           </table>
         )}
       </Section>
-      <WeekSection viewer={viewer} week={week} managerId={viewer.userId} />
+      <WeekSection viewer={viewer} week={week} managerId={viewer.userId} scope={scope} />
     </>
   );
 }

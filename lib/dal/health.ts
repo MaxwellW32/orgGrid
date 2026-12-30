@@ -3,10 +3,11 @@ import { today } from "@/lib/dates";
 import { deliverablesOf } from "@/lib/dal/delivery";
 import { allProjectsForChart, projectTeam, type ProjectRow } from "@/lib/dal/projects";
 import { healthOf, type ProjectHealth } from "@/lib/health";
+import { EVERYTHING, inScope, type Scope } from "@/lib/scope";
 
 /** Every running project with how it is going: the report. Who may read each one's to-dos is the screen's to check. */
-export async function runningProjectsHealth(): Promise<(ProjectRow & { health: ProjectHealth })[]> {
-  const projects = await allProjectsForChart();
+export async function runningProjectsHealth(scope: Scope = EVERYTHING): Promise<(ProjectRow & { health: ProjectHealth })[]> {
+  const projects = (await allProjectsForChart()).filter(inScope(scope));
   const health = await projectsHealth(projects);
   return projects.map((p) => ({ ...p, health: health.get(p.id)! }));
 }

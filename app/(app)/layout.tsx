@@ -1,16 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Nav } from "@/components/nav";
+import { ScopePicker } from "@/components/scope-picker";
 import { SignOutButton } from "@/components/sign-out-button";
 import { TourOffer } from "@/components/tour";
 import { APP_NAME, ROLE_LABEL } from "@/lib/constants";
-import { navGroups } from "@/lib/permissions";
+import { getScope, pickerChoices } from "@/lib/dal/scope";
+import { canPickScope, navGroups } from "@/lib/permissions";
 import { requireViewer, signInKey } from "@/lib/viewer";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await requireViewer();
+  const picks = canPickScope(viewer);
+  const [scope, choices] = await Promise.all([getScope(viewer), picks ? pickerChoices(viewer) : null]);
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
       <div className="peak-backdrop" aria-hidden />
       <TourOffer userId={viewer.userId} signIn={await signInKey()} />
       <Nav
@@ -21,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="h2">{APP_NAME}</span>
           </Link>
         }
+        pickers={choices ? <ScopePicker userId={viewer.userId} {...choices} value={{ clientId: scope.clientId, projectId: scope.projectId }} /> : null}
         footer={
           <div className="border-t border-line px-5 py-4 text-sm">
             <Link href={`/people/${viewer.userId}`} className="block font-semibold hover:text-brand">

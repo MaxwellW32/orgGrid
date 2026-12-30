@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Kind, LinkIf } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { ProjectRow } from "@/lib/dal/projects";
-import { HEALTH_LABEL, plural, troubles, type Health, type ProjectHealth, type Todo } from "@/lib/health";
+import { HEALTH_LABEL, healthCount, plural, troubles, type Health, type ProjectHealth, type Todo } from "@/lib/health";
 
 // How projects are going (lib/health.ts decides). The verdict is always an icon and a word, never a colour alone.
 
@@ -14,12 +14,13 @@ const LOOK: Record<Health, { icon: LucideIcon; badge: string }> = {
   not_started: { icon: CircleDashed, badge: "badge-muted" },
 };
 
-export function HealthBadge({ health }: { health: Health }) {
+/** `count` is for several projects at once: "2 off track". */
+export function HealthBadge({ health, count }: { health: Health; count?: number }) {
   const { icon: Icon, badge } = LOOK[health];
   return (
     <span className={`badge ${badge}`}>
       <Icon aria-hidden size={14} />
-      {HEALTH_LABEL[health]}
+      {count === undefined ? HEALTH_LABEL[health] : healthCount(health, count)}
     </span>
   );
 }
