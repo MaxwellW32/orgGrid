@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { pickScope } from "@/actions/scope";
-import { HealthBadge } from "@/components/health";
 import { ERR } from "@/lib/action-result";
 import type { ClientChoice, ProjectChoice } from "@/lib/dal/scope";
 import { plural } from "@/lib/health";
@@ -143,7 +142,6 @@ export function ScopePicker({ userId, clients, projects, value }: { userId: stri
           name: c.name,
           note: plural(c.projects, "project"),
           face: <Tile name={c.name} />,
-          badge: c.offTrack ? <HealthBadge health="off_track" count={c.offTrack} /> : null,
         }))}
         recent={recentClients}
         words={{ search: "Search clients", none: "No clients yet.", rest: "Other clients" }}
@@ -160,7 +158,7 @@ export function ScopePicker({ userId, clients, projects, value }: { userId: stri
         selected={shown.projectId}
         items={projects
           .filter((p) => !client || p.organizationId === client.id)
-          .map((p) => ({ id: p.id, name: p.name, note: client ? null : p.clientName, face: null, badge: <HealthBadge health={p.health} /> }))}
+          .map((p) => ({ id: p.id, name: p.name, note: client ? null : p.clientName, face: null }))}
         recent={recentProjects}
         words={{ search: client ? `Search ${client.name}'s projects` : "Search projects or clients", none: "No running projects.", rest: "Other projects" }}
         onPick={(id) => choose({ clientId: (id && projects.find((p) => p.id === id)?.organizationId) || shown.clientId, projectId: id })}
@@ -169,7 +167,7 @@ export function ScopePicker({ userId, clients, projects, value }: { userId: stri
   );
 }
 
-type Item = { id: string; name: string; note: string | null; face: ReactNode; badge: ReactNode };
+type Item = { id: string; name: string; note: string | null; face: ReactNode };
 
 type PickerProps = {
   kind: "Client" | "Project";
@@ -351,7 +349,6 @@ function Choices({ kind, all, selected, items, recent, words, onPick, setOpen, f
                         <span className="block leading-5 font-semibold break-words">{item.name}</span>
                         {item.note ? <span className="block truncate text-xs text-muted">{item.note}</span> : null}
                       </span>
-                      {item.badge}
                     </>,
                   ),
                 )}

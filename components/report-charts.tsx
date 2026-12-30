@@ -5,6 +5,7 @@ import { Empty, Section } from "@/components/ui";
 import { formatWeek, formatWeekRange } from "@/lib/dates";
 import type { FinishedWeek } from "@/lib/delivery";
 import { HEALTH_LABEL, HEALTH_ORDER, plural, troubles, type Health } from "@/lib/health";
+import { cutOff } from "@/lib/lists";
 
 // The two charts at the top of Reports. Plain HTML, drawn on the server: nothing to load, and every mark says what it is
 // on hover, by keyboard and to a screen reader.
@@ -20,24 +21,40 @@ const BLOCK: Record<Health, string> = {
 const TIP = "pointer-events-none absolute bottom-full z-10 mb-2 hidden w-max max-w-56 rounded-md bg-ink px-3 py-2 text-left text-xs font-normal text-white group-hover:block group-focus-visible:block";
 
 const CLIENTS_SHOWN = 8;
+/** About two lines of blocks; the worst come first, and the client's page has the rest. */
+const BLOCKS_SHOWN = 9;
 
 /** One block for each project, on its client's line: the shape of trouble, and whose it is. A block opens its project. */
 export function HealthByClient({ rows, canOpen }: { rows: HealthRow[]; canOpen: (projectId: string) => boolean }) {
   // `rows` come worst first, so a client stands where its worst project does.
   const clients = [...Map.groupBy(rows, (r) => r.organizationId).values()];
   const used = HEALTH_ORDER.filter((health) => rows.some((r) => r.health.health === health));
-  const line = (projects: HealthRow[]) => (
-    <li key={projects[0]!.organizationId} className="grid grid-cols-[8.5rem_1fr] items-start gap-x-3 py-1.5 sm:grid-cols-[11rem_1fr]">
-      <span className="pt-1 text-sm font-semibold break-words">{projects[0]!.organizationName}</span>
-      <ul className="flex flex-wrap gap-1">
-        {projects.map((p) => (
-          <li key={p.id}>
-            <ProjectBlock project={p} open={canOpen(p.id)} />
-          </li>
-        ))}
-      </ul>
-    </li>
-  );
+  const line = (projects: HealthRow[]) => {
+    const { shown, rest } = cutOff(projects, BLOCKS_SHOWN);
+    return (
+      <li key={projects[0]!.organizationId} className="grid grid-cols-[8.5rem_1fr] items-start gap-x-3 py-1.5 sm:grid-cols-[11rem_1fr]">
+        <span className="pt-1 text-sm font-semibold break-words">{projects[0]!.organizationName}</span>
+        <ul className="flex flex-wrap gap-1">
+          {shown.map((p) => (
+            <li key={p.id}>
+              <ProjectBlock project={p} open={canOpen(p.id)} />
+            </li>
+          ))}
+          {rest.length ? (
+            <li>
+              <Link
+                href={`/organizations/${projects[0]!.organizationId}`}
+                aria-label={`${rest.length} more projects for ${projects[0]!.organizationName}`}
+                className="grid h-7 w-10 place-items-center rounded bg-brand-soft text-sm font-semibold text-brand-strong hover:outline-2 hover:outline-offset-1 hover:outline-brand pointer-coarse:h-11 pointer-coarse:w-12"
+              >
+                +{rest.length}
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+      </li>
+    );
+  };
   return (
     <Section title="Health by client">
       <ul className="px-4 pt-2.5">{clients.slice(0, CLIENTS_SHOWN).map(line)}</ul>

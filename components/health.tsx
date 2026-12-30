@@ -1,9 +1,10 @@
 import { ChevronRight, CircleCheck, CircleDashed, Clock, OctagonAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Kind, LinkIf } from "@/components/ui";
+import { Kind, LinkIf, More } from "@/components/ui";
 import { formatDay } from "@/lib/dates";
 import type { ProjectRow } from "@/lib/dal/projects";
 import { HEALTH_LABEL, healthCount, plural, troubles, type Health, type ProjectHealth, type Todo } from "@/lib/health";
+import { cutOff } from "@/lib/lists";
 
 // How projects are going (lib/health.ts decides). The verdict is always an icon and a word, never a colour alone.
 
@@ -117,13 +118,25 @@ const COLUMNS = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2
 
 export type HealthRow = ProjectRow & { health: ProjectHealth };
 
-/** Every client with its projects under it. A project opens in place to what it needs, for whoever may open the project. */
-export function ClientHealthList({ rows, canOpen }: { rows: HealthRow[]; canOpen: (projectId: string) => boolean }) {
+const PROJECTS_SHOWN = 4;
+
+/** Every client with its projects under it, the worst few when there are many. A project opens in place to what it needs, for whoever may open the project. */
+export function ClientHealthList({ rows, canOpen, all = false }: { rows: HealthRow[]; canOpen: (projectId: string) => boolean; /** Every project, for one client's own report. */ all?: boolean }) {
   // `rows` come worst first, so a client stands where its worst project does.
   const clients = [...Map.groupBy(rows, (r) => r.organizationId).values()];
+  const lines = (projects: HealthRow[]) => (
+    <ul className="divide-y divide-line">
+      {projects.map((p) => (
+        <li key={p.id}>
+          <ProjectLine project={p} open={canOpen(p.id)} />
+        </li>
+      ))}
+    </ul>
+  );
+  const parts = clients.map((projects) => ({ projects, ...cutOff(projects, all ? Infinity : PROJECTS_SHOWN) }));
   return (
     <ul className="divide-y divide-line">
-      {clients.map((projects) => (
+      {parts.map(({ projects, shown, rest }) => (
         <li key={projects[0]!.organizationId}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 bg-page px-4 py-2.5">
             <h3 className="text-base">
@@ -133,13 +146,8 @@ export function ClientHealthList({ rows, canOpen }: { rows: HealthRow[]; canOpen
             </h3>
             <span className="text-sm text-muted">{plural(projects.length, "project")}</span>
           </div>
-          <ul>
-            {projects.map((p) => (
-              <li key={p.id} className="border-t border-line">
-                <ProjectLine project={p} open={canOpen(p.id)} />
-              </li>
-            ))}
-          </ul>
+          <div className="border-t border-line">{lines(shown)}</div>
+          {rest.length ? <More label={plural(rest.length, "more project")}>{lines(rest)}</More> : null}
         </li>
       ))}
     </ul>

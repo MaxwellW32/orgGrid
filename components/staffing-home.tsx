@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HealthBadge, WorkBar, type HealthRow } from "@/components/health";
 import { RequestList } from "@/components/request-list";
 import { PickClient } from "@/components/scope-picker";
-import { Empty, Section } from "@/components/ui";
+import { Empty, More, Section } from "@/components/ui";
 import { addDays, formatDay, today } from "@/lib/dates";
 import { deliverablesOf } from "@/lib/dal/delivery";
 import { runningProjectsHealth } from "@/lib/dal/health";
@@ -11,11 +11,15 @@ import { listOrganizations, openableProjects } from "@/lib/dal/projects";
 import { listRequests } from "@/lib/dal/requests";
 import type { ViewerScope } from "@/lib/dal/scope";
 import { HEALTH_ORDER, plural, worstFirst } from "@/lib/health";
+import { cutOff } from "@/lib/lists";
 import type { Viewer } from "@/lib/permissions";
 
-const CARDS = "grid gap-3.5 p-4 sm:grid-cols-2 xl:grid-cols-4";
+/** Every tile as tall as the tallest, whatever is in it. */
+const CARDS = "grid sm:auto-rows-fr gap-3.5 p-4 sm:grid-cols-2 xl:grid-cols-4";
 const CARD = "flex h-full w-full flex-col items-stretch gap-2.5 rounded-lg border border-line p-3.5 text-left hover:border-brand hover:bg-page";
 const CLIENTS_SHOWN = 8;
+const PROJECTS_SHOWN = 8;
+const DECIDED_SHOWN = 4;
 const DUE_SHOWN = 5;
 const DUE_DAYS = 14;
 
@@ -27,6 +31,7 @@ export async function StaffingHome({ viewer, scope }: { viewer: Viewer; scope: V
     listRequests(viewer, ["approved", "declined", "withdrawn"], scope),
     openableProjects(viewer),
   ]);
+  const { shown: latest, rest: earlier } = cutOff(decided, DECIDED_SHOWN);
   return (
     <>
       {scope.clientId ? <ProjectCards projects={projects} scope={scope} /> : <ClientCards projects={projects} />}
@@ -35,7 +40,12 @@ export async function StaffingHome({ viewer, scope }: { viewer: Viewer; scope: V
         <DueNext projects={projects} scope={scope} />
       </div>
       <Section title={`Decided (${decided.length})`}>
-        {decided.length ? <RequestList rows={decided} viewer={viewer} canOpen={canOpen} /> : <Empty>No decided requests yet.</Empty>}
+        {decided.length ? <RequestList rows={latest} viewer={viewer} canOpen={canOpen} /> : <Empty>No decided requests yet.</Empty>}
+        {earlier.length ? (
+          <More label={`${earlier.length} earlier`}>
+            <RequestList rows={earlier} viewer={viewer} canOpen={canOpen} />
+          </More>
+        ) : null}
       </Section>
     </>
   );
@@ -92,7 +102,16 @@ async function ClientCards({ projects }: { projects: HealthRow[] }) {
 
 function ProjectCards({ projects, scope }: { projects: HealthRow[]; scope: ViewerScope }) {
   return (
-    <Section title={scope.projectId ? "Project" : `Projects (${projects.length})`}>
+    <Section
+      title={scope.projectId ? "Project" : `Projects (${projects.length})`}
+      actions={
+        projects.length > PROJECTS_SHOWN ? (
+          <Link className="link" href="/projects">
+            View all projects
+          </Link>
+        ) : null
+      }
+    >
       {projects.length === 0 ? (
         <Empty>
           {scope.clientName} has no running projects.{" "}
@@ -102,7 +121,7 @@ function ProjectCards({ projects, scope }: { projects: HealthRow[]; scope: Viewe
         </Empty>
       ) : (
         <ul className={CARDS}>
-          {worstFirst(projects).map((p) => (
+          {worstFirst(projects).slice(0, PROJECTS_SHOWN).map((p) => (
             <li key={p.id}>
               <Link href={`/projects/${p.id}`} className={CARD}>
                 <CardTitle>{p.name}</CardTitle>
