@@ -69,6 +69,8 @@ describe("project health", () => {
 
   it("the verdict reads as a sentence", () => {
     expect(verdict([])).toBe("No running projects.");
+    expect(verdict(["off_track"])).toBe("The one running project is off track.");
+    expect(verdict(["attention"])).toBe("The one running project needs attention.");
     expect(verdict(["on_track", "not_started"])).toBe("All 2 projects are okay.");
     expect(verdict(["attention", "on_track"])).toBe("1 of 2 projects needs attention. Nothing is off track.");
     expect(verdict(["off_track", "off_track", "attention", "on_track"])).toBe("2 of 4 projects are off track, and 1 more needs attention.");

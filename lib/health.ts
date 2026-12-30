@@ -17,6 +17,9 @@ export const HEALTH_ORDER: readonly Health[] = ["off_track", "attention", "on_tr
 
 export const HEALTH_LABEL: Record<Health, string> = { off_track: "Off track", attention: "Needs attention", on_track: "On track", not_started: "Not started" };
 
+/** "2 off track", "1 needs attention". */
+export const healthCount = (health: Health, n: number): string => `${n} ${health === "attention" && n !== 1 ? "need attention" : HEALTH_LABEL[health].toLowerCase()}`;
+
 type Task = { id: string; title: string; dueDate: Day | null; status: TaskStatus; blockedReason: string | null; assigneeName: string | null };
 
 export type HealthInput = {
@@ -143,6 +146,7 @@ export function verdict(healths: Health[]): string {
   const attention = healths.filter((h) => h === "attention").length;
   if (total === 0) return "No running projects.";
   if (off + attention === 0) return total === 1 ? "The one running project is okay." : `All ${total} projects are okay.`;
+  if (total === 1) return off ? "The one running project is off track." : "The one running project needs attention.";
   const need = (n: number) => (n === 1 ? "needs" : "need");
   if (off === 0) return `${attention} of ${total} projects ${need(attention)} attention. Nothing is off track.`;
   return `${off} of ${total} projects ${off === 1 ? "is" : "are"} off track${attention ? `, and ${attention} more ${need(attention)} attention` : ""}.`;

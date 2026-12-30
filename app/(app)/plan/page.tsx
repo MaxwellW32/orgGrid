@@ -6,7 +6,8 @@ import { FilterBar, NameList, Options, PageHeader, Section, Views, WeekStateBadg
 import { formatWeekRange } from "@/lib/dates";
 import { allSkills } from "@/lib/dal/people";
 import { weeklyPlan, weekFrom } from "@/lib/dal/plan";
-import { allProjectsForChart, managers, openableProjects } from "@/lib/dal/projects";
+import { managers, openableProjects } from "@/lib/dal/projects";
+import { getScope } from "@/lib/dal/scope";
 import { WEEK_STATE_LABEL, type WeekState } from "@/lib/delivery";
 import { requireViewer } from "@/lib/viewer";
 
@@ -22,24 +23,25 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const full = params.view === "full";
   const start = weekFrom(params.week);
-  const filters = { projectId: params.project || undefined, managerId: params.manager || undefined, skillId: params.skill || undefined };
-  const [plan, projects, managerList, skills, canOpen] = await Promise.all([
-    weeklyPlan({ ...filters, start, weeks: full ? FULL_PLAN_WEEKS : 1 }),
-    allProjectsForChart(),
+  const scope = await getScope(viewer);
+  const filters = { managerId: params.manager || undefined, skillId: params.skill || undefined };
+  const [plan, managerList, skills, canOpen] = await Promise.all([
+    weeklyPlan({ ...filters, scope, start, weeks: full ? FULL_PLAN_WEEKS : 1 }),
     managers(),
     allSkills(),
     openableProjects(viewer),
   ]);
   /** This page with some of its address changed; an empty value takes that part out. */
   const hrefWith = (change: Record<string, string>) => {
-    const next = { project: params.project, manager: params.manager, skill: params.skill, week: params.week, view: params.view, ...change };
+    const next = { manager: params.manager, skill: params.skill, week: params.week, view: params.view, ...change };
     const query = new URLSearchParams(Object.entries(next).filter((entry): entry is [string, string] => Boolean(entry[1])));
     return query.size ? `/plan?${query}` : "/plan";
   };
-  const filtered = Boolean(filters.projectId || filters.managerId || filters.skillId);
+  const filtered = Boolean(filters.managerId || filters.skillId);
   return (
     <>
       <PageHeader
+        kind={scope.label ?? undefined}
         title="Weekly schedule"
         subtitle="Who is on what, and what is due."
         actions={
@@ -52,15 +54,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           />
         }
       />
-      <FilterBar clearHref={filtered ? hrefWith({ project: "", manager: "", skill: "" }) : null}>
+      <FilterBar clearHref={filtered ? hrefWith({ manager: "", skill: "" }) : null}>
         {full ? <input type="hidden" name="view" value="full" /> : null}
         {params.week ? <input type="hidden" name="week" value={start} /> : null}
-        <label className="col-span-2 sm:max-w-72">
-          <span className="label">Project</span>
-          <select className="input" name="project" defaultValue={filters.projectId ?? ""}>
-            <Options items={projects.map((p) => ({ id: p.id, name: `${p.organizationName} · ${p.name}` }))} empty="All projects" />
-          </select>
-        </label>
         <label>
           <span className="label">Manager</span>
           <select className="input" name="manager" defaultValue={filters.managerId ?? ""}>

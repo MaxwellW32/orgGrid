@@ -1,4 +1,4 @@
-import type { Role } from "@/lib/constants";
+import { COMPANY_NAME, type Role } from "@/lib/constants";
 
 // Every permission decision, as pure functions of the viewer and the thing (unit-tested in permissions.test.ts).
 // Screens use them to hide what a person cannot do; actions call them again before writing.
@@ -24,6 +24,9 @@ export const canStaff = isHrOrAdmin;
 
 /** Search people by skill and availability. */
 export const canSearchSkills = (v: Viewer) => v.role !== "staff";
+
+/** The client and project pickers at the top left. Staff are on one project at a time: nothing to pick from. */
+export const canPickScope = (v: Viewer) => v.role !== "staff";
 
 export const canSeeReports = (v: Viewer) => v.role !== "staff";
 
@@ -66,7 +69,10 @@ export function canWithdrawRequest(v: Viewer, request: { requestedById: string |
 export type NavItem = { href: string; label: string };
 export type NavGroup = { label: string | null; items: NavItem[] };
 
-/** The navigation each role gets, in order and in groups. Home is role-specific (app/(app)/home). */
+/**
+ * The navigation each role gets, in order and in groups. Home is role-specific (app/(app)/home). For whoever has the
+ * pickers, the first group follows them and the second is always the whole company; all clients are in the client picker.
+ */
 export function navGroups(v: Viewer): NavGroup[] {
   const staff = v.role === "staff";
   const books = isHrOrAdmin(v);
@@ -80,24 +86,21 @@ export function navGroups(v: Viewer): NavGroup[] {
         ...only(!books, { href: "/my-tasks", label: "My tasks" }),
         ...only(!staff, { href: "/plan", label: "Weekly schedule" }),
         ...only(!staff && !books, { href: "/requests", label: "Requests" }),
+        ...only(!staff, { href: "/projects", label: "Projects" }),
+        ...only(canSeeReports(v), { href: "/reports", label: "Reports" }),
       ],
     },
-    { label: "Clients", items: [{ href: "/organizations", label: "Clients" }, { href: "/projects", label: "Projects" }] },
+    ...(staff ? [{ label: "Clients", items: [{ href: "/organizations", label: "Clients" }, { href: "/projects", label: "Projects" }] }] : []),
     {
-      label: "People",
+      label: staff ? "People" : `All of ${COMPANY_NAME}`,
       items: [
         { href: "/people", label: "People" },
         ...only(canSearchSkills(v), { href: "/find", label: "Find people" }),
         { href: "/org-chart", label: "Org chart" },
-      ],
-    },
-    {
-      label: staff ? "You" : "Results",
-      items: [
-        staff ? { href: `/reports/people/${v.userId}`, label: "My record" } : { href: "/reports", label: "Reports" },
         ...only(canAdminister(v), { href: "/admin", label: "Admin" }),
       ],
     },
+    ...(staff ? [{ label: "You", items: [{ href: `/reports/people/${v.userId}`, label: "My record" }] }] : []),
   ];
 }
 

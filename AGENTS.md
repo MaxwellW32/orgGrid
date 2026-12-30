@@ -20,8 +20,13 @@ Trackwise, its reference project.
   split into subtasks (`tasks.parent_task_id`, one level): tasks in every way, with their own person, date, comments
   and place in the plan and track record. A task can't be done while a subtask is open, progress counts main tasks
   only, and the person doing a task can add subtasks for themselves (planners, for anyone on the project).
-- **Clients** (`/organizations`) lists each client with its project names; **Projects** (`/projects`) is the table of all of
-  them with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
+- **Client and project pickers** (top left; `components/scope-picker.tsx`, `lib/scope.ts`): what is picked decides what Home, My tasks,
+  Weekly schedule, Requests, Projects and Reports show; the pages under "All of Bluepeak" never change. Searchable, recently used first
+  (this browser only). Kept in a cookie with the person's id in it; a page reads it with `getScope(viewer)` (`lib/dal/scope.ts`)
+  and narrows with `inScope` or, in a query, `scopeWhere`. A new page about projects should follow it too. HR and admins pick from every client, managers
+  from their own, staff have no pickers (`canPickScope`) and keep "Clients" in the menu.
+- **Clients** (`/organizations`, "View all clients" in the client picker) lists each client with its project names; **Projects** (`/projects`) is
+  the table of the picked client's projects, or all of them, with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
 - **Planning with AI** (`/projects/[id]/setup`): statement of work → deliverables → team → tasks, one step at a time, for
   whoever may plan the project. AI only suggests; a person edits, adds or skips each one, and what is left waits in
   `ai_drafts` for next time. A project starts at `/organizations/[id]/new-project`: a file or pasted text
@@ -35,8 +40,8 @@ Trackwise, its reference project.
   HR approves (which books them, and declines that person's other requests that no longer fit) or declines. HR
   can also book directly and change or end a booking.
 - **Weekly schedule** (`/plan`): one week at a time with arrows to the others (`?week=`), and the full schedule (`?view=full`) with six
-  side by side: Free, On track, At risk, Overdue (always with a text label), filtered by project, manager and skill.
-  A manager's Home shows their own team's week; HR and admins get the staffing requests there instead. A number or status on top opens the people behind it. **Reports**: every client's projects with a
+  side by side: Free, On track, At risk, Overdue (always with a text label), filtered by manager and skill.
+  A manager's Home shows their own team's week; HR and admins get how every client is doing, the staffing requests and what is due next. A number or status on top opens the people behind it. **Reports**: every client's projects with a
   verdict (Off track, Needs attention, On track, Not started) and what each one needs doing, worst first; and each person's
   track record (on time, late, average days late, CSV). Staff see their own record only. The verdict and the to-dos come
   from `lib/health.ts` (pure, unit-tested); a project's page opens with the same.

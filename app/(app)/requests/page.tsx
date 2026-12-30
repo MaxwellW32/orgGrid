@@ -5,6 +5,7 @@ import { RequestList } from "@/components/request-list";
 import { Empty, PageHeader, Section } from "@/components/ui";
 import { openableProjects } from "@/lib/dal/projects";
 import { listRequests } from "@/lib/dal/requests";
+import { getScope } from "@/lib/dal/scope";
 import { canStaff } from "@/lib/permissions";
 import { requireViewer } from "@/lib/viewer";
 
@@ -14,11 +15,13 @@ export default async function RequestsPage() {
   const viewer = await requireViewer();
   if (viewer.role === "staff") redirect("/home");
   if (canStaff(viewer)) redirect("/home");
-  const [pending, decided, canOpen] = await Promise.all([listRequests(viewer, ["pending"]), listRequests(viewer, ["approved", "declined", "withdrawn"]), openableProjects(viewer)]);
+  const scope = await getScope(viewer);
+  const [pending, decided, canOpen] = await Promise.all([listRequests(viewer, ["pending"], scope), listRequests(viewer, ["approved", "declined", "withdrawn"], scope), openableProjects(viewer)]);
   const books = canStaff(viewer);
   return (
     <>
       <PageHeader
+        kind={scope.label ?? undefined}
         title="Requests for people"
         subtitle={books ? "Managers ask for people. Approving a request books the person; declining needs a reason." : "The people you asked for, and what HR decided."}
         actions={
