@@ -1,14 +1,16 @@
+import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HealthCard } from "@/components/health";
 import { History } from "@/components/history";
-import { ProjectEditForm, SowUploadForm } from "@/components/client-forms";
+import { ProjectEditForm } from "@/components/client-forms";
 import { AssignmentEditor, BookForm } from "@/components/staffing-forms";
 import { DeliverableList } from "@/components/deliverable-list";
 import { NewDeliverableForm } from "@/components/task-forms";
 import { Empty, Facts, FoldedSection, PageHeader, Progress, ProjectStatusBadge, Section } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
+import { aiOn } from "@/lib/ai/engine";
 import { formatDay, formatMoment, today } from "@/lib/dates";
 import { historyOfProject } from "@/lib/dal/audit";
 import { deliverablesOf } from "@/lib/dal/delivery";
@@ -35,6 +37,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const health = project.status === "closed" ? null : (await projectsHealth([project])).get(id)!;
   const planner = canPlanProject(viewer, access);
   const staffer = canStaff(viewer);
+  const planning =
+    planner && project.status !== "closed" ? (
+      <Link className={`btn btn-sm ${list.length ? "" : "btn-primary"}`} href={`/projects/${id}/setup`}>
+        {aiOn() ? <Sparkles aria-hidden size={16} /> : null}
+        {aiOn() ? "Plan with AI" : "Plan step by step"}
+      </Link>
+    ) : null;
   const onProject = [
     ...(project.managerId && project.managerName ? [{ id: project.managerId, name: `${project.managerName} (manager)` }] : []),
     ...[...new Map(team.filter((m) => m.endDate === null || m.endDate >= day).map((m) => [m.userId, { id: m.userId, name: m.name }])).values()],
@@ -122,13 +131,17 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     <a className="link break-words" href={`/api/sow/${sow.id}`}>
                       {sow.fileName}
                     </a>
-                    <div className="text-xs text-muted">Uploaded {formatMoment(sow.createdAt)}</div>
+                    <div className="text-xs text-muted">Added {formatMoment(sow.createdAt)}</div>
                   </>
                 ) : (
-                  "Not uploaded yet"
+                  "Not added yet"
                 )}
               </div>
-              {canManageClients(viewer) ? <SowUploadForm projectId={id} hasSow={Boolean(sow)} /> : null}
+              {canManageClients(viewer) && project.status !== "closed" ? (
+                <Link className="btn btn-sm" href={`/projects/${id}/setup?step=sow`}>
+                  {sow ? "Change" : "Add"}
+                </Link>
+              ) : null}
             </div>
           </Section>
         </div>
@@ -139,12 +152,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             actions={
               <>
                 {list.length ? <Progress done={progress.deliverablesDone} total={progress.deliverables} noun="deliverables" /> : null}
+                {planning}
                 {planner ? <NewDeliverableForm projectId={id} people={onProject} /> : null}
               </>
             }
           >
             {list.length === 0 ? (
-              <Empty>{planner ? "Break the statement of work into deliverables: add one for each item in the contract." : "No deliverables yet."}</Empty>
+              <Empty>{planner ? "Break the statement of work into deliverables, one for each item in the contract." : "No deliverables yet."}</Empty>
             ) : (
               <DeliverableList deliverables={list} today={day} people={planner ? onProject : null} canMove={(t) => canWorkOnTask(viewer, access, t)} />
             )}

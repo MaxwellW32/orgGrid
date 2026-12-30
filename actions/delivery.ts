@@ -9,6 +9,7 @@ import { LIMITS, TASK_STATUS_LABEL, TASK_STATUSES } from "@/lib/constants";
 import { formatDay } from "@/lib/dates";
 import { statusChange } from "@/lib/delivery";
 import { diff, record } from "@/lib/dal/audit";
+import { assertOnProject } from "@/lib/dal/planning";
 import { loadProject } from "@/lib/dal/projects";
 import { checkbox, formAction, id, optionalDay, optionalId, optionalText, requiredText } from "@/lib/forms";
 import { canCommentOnTask, canPlanProject, canWorkOnTask, type Viewer } from "@/lib/permissions";
@@ -23,15 +24,6 @@ async function planningProject(viewer: Viewer, projectId: string) {
   const loaded = await loadProject(viewer, projectId);
   if (!canPlanProject(viewer, loaded.access)) throw new GuardError("forbidden");
   return loaded.project;
-}
-
-/** Owners and assignees must be people on the project (or its manager). */
-async function assertOnProject(tx: Tx, projectId: string, managerId: string | null, userId: string | null) {
-  if (!userId || userId === managerId) return;
-  const [row] = await tx.execute<{ ok: boolean }>(
-    sql`select exists (select 1 from assignments where project_id = ${projectId} and user_id = ${userId}) as ok`,
-  ).then((r) => r.rows);
-  if (!row?.ok) throw new GuardError("conflict", "That person isn't on this project. Ask HR to book them first.");
 }
 
 function dueChangeReason(beforeDue: string | null, afterDue: string | null, reason: string | null): string | null {

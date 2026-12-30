@@ -18,6 +18,7 @@ import {
   projects,
   sessions,
   skills,
+  sowDocuments,
   staffingRequests,
   tasks,
   userSkills,
@@ -26,6 +27,7 @@ import {
 import type { Role, SkillLevel, TaskStatus } from "../lib/constants";
 import { addDays, today, weekStart } from "../lib/dates";
 import { TEST_EMAIL_DOMAIN, TEST_PERSONAS } from "../lib/test-mode";
+import { telmidSow } from "./sample-sow";
 
 // A fixed sequence, so every seed is the same demo.
 let state = 20261221;
@@ -209,7 +211,13 @@ async function main() {
         await tx.insert(assignments).values({ projectId: project.id, userId: member.id, startDate, endDate: ends, createdById: hannah.id, createdAt: at(addDays(startDate, -3)) });
         await tx.insert(auditLog).values({ actorId: hannah.id, entityType: "assignment", entityId: project.id, projectId: project.id, action: "booked", summary: `Booked ${member.name} on ${name}`, at: at(addDays(startDate, -3)) });
       }
-      if (team.length === 0) continue; // Telmid's new project: Tommy breaks the SOW down himself.
+      if (team.length === 0) {
+        // Telmid's new project: only its statement of work, for Tommy to break down.
+        const text = telmidSow(startDate, endDate!);
+        const data = Buffer.from(text, "utf8");
+        await tx.insert(sowDocuments).values({ projectId: project.id, fileName: "Telmid - Customer portal rebuild - SOW.txt", mimeType: "text/plain; charset=utf-8", size: data.length, data, text, uploadedById: hannah.id, createdAt: at(addDays(startDate, -7)) });
+        continue;
+      }
 
       const count = 4 + Math.floor(rand() * 3);
       for (let d = 0; d < count; d++) {

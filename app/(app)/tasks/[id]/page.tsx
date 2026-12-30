@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History } from "@/components/history";
+import { SuggestSubtasks } from "@/components/setup/subtasks";
 import { CommentForm, EditTaskForm, NewSubtaskForm, StatusMenu } from "@/components/task-forms";
 import { TaskTree, WITH_PERSON } from "@/components/task-list";
 import { Due, Empty, Facts, FoldedSection, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
+import { aiOn } from "@/lib/ai/engine";
 import { formatMoment, today } from "@/lib/dates";
 import { closedTiming } from "@/lib/delivery";
 import { historyOf } from "@/lib/dal/audit";
@@ -108,6 +110,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   <TaskTree tasks={subtasks.map((s) => ({ ...s, subtasks: [] }))} today={day} canMove={(s) => canWorkOnTask(viewer, access, s)} />
                 </div>
               ) : null}
+              {canSplit && aiOn() ? <SuggestSubtasks taskId={task.id} /> : null}
               {left ? <p className="border-t border-line px-4 py-3 text-sm text-muted">This task can be marked done once {left === 1 ? "the open subtask is" : `the ${left} open subtasks are`}.</p> : null}
             </Section>
           ) : null}
