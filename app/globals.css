@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 /*
- * Bluepeak's brand (Bluepeak - Brand Guidelines.pdf). This is the only place a colour, font or text size is set:
+ * PlanHR's warm light theme. This is the only place a colour, font or text size is set:
  * screens use the names (bg-brand, text-muted, text-sm). Tailwind's own colours and sizes are switched off, so
- * nothing outside the guide can slip in. Emails can't read this file: keep lib/mail/templates.ts in step.
+ * nothing outside the palette can slip in. Emails can't read this file: keep lib/mail/templates.ts in step.
  * Light theme only (the client: no dark mode).
  */
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
   --color-surface: #ffffff; /* White: cards, tables and forms */
-  --color-page: #f7f8fc; /* Snow: most of every page */
-  --color-ink: #0a1033; /* Night: text */
-  --color-muted: #5a6280; /* Slate: labels and secondary text */
-  --color-line: #d8ddec; /* Line: borders and table lines */
-  --color-brand: #1d3df0; /* Bluepeak Blue: main button, links */
-  --color-brand-strong: #1429b0; /* Dusk: the main button when hovered or pressed */
-  --color-brand-soft: #eaefff; /* Ice: selected rows and highlights */
-  --color-glacier: #c9d7ff; /* Glacier: backgrounds and quiet areas */
+  --color-page: #fffaf5; /* Warm white-orange: most of every page */
+  --color-ink: #102a43; /* Deep blue: primary text */
+  --color-muted: #64748b; /* Blue-slate: labels and secondary text */
+  --color-line: #eadfd5; /* Warm line: borders and table lines */
+  --color-brand: #c45d1a; /* Dark orange: main button, links */
+  --color-brand-strong: #963f0d; /* Deeper orange: pressed and hover states */
+  --color-brand-soft: #fff0e3; /* Soft orange: selected rows and highlights */
+  --color-glacier: #f8dcc6; /* Pale peach: quiet areas */
   /* Alpenglow (#ff7d5c) is in the artwork only: once on a page or not at all. */
 
   /* Status: only for how work is going, and always with the word. */
@@ -178,11 +178,24 @@
 
   /* Shared page artwork; navigation keeps its own opaque surface. */
   .peak-backdrop {
-    @apply pointer-events-none fixed inset-0 -z-10 bg-brand-soft;
+    @apply pointer-events-none fixed inset-0 -z-10 bg-page;
   }
   .peak-backdrop::after {
-    @apply absolute inset-0 opacity-50;
-    background: url("/mountain-background.svg") right bottom / auto min(700px, 45vw) no-repeat;
+    @apply absolute inset-0 opacity-30;
+    background:
+      radial-gradient(circle at 92% 88%, var(--color-glacier) 0, transparent 24rem),
+      radial-gradient(circle at 8% 12%, var(--color-brand-soft) 0, transparent 18rem);
     content: "";
+  }
+
+  /* HR/admin home: crisp white cards with a warm orange accent. */
+  .admin-home .card {
+    box-shadow: 0 8px 24px rgb(16 42 67 / 7%);
+  }
+  .admin-home .card.card-pad {
+    border-top: 3px solid var(--color-brand);
+  }
+  .admin-home section.card > div:first-child {
+    background: rgb(255 240 227 / 55%);
   }
 }
