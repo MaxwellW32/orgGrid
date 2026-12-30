@@ -25,8 +25,10 @@ Trackwise, its reference project.
   can also book directly and change or end a booking.
 - **Weekly schedule** (`/plan`): one week at a time with arrows to the others (`?week=`), and the full schedule (`?view=full`) with six
   side by side: Free, On track, At risk, Overdue (always with a text label), filtered by project, manager and skill.
-  A manager's Home shows their own team's week; HR and admins get the staffing requests there instead. A number or status on top opens the people behind it. **Reports**: each person's track record (on time, late, average days late,
-  CSV), projects at a glance; staff see their own record only.
+  A manager's Home shows their own team's week; HR and admins get the staffing requests there instead. A number or status on top opens the people behind it. **Reports**: every client's projects with a
+  verdict (Off track, Needs attention, On track, Not started) and what each one needs doing, worst first; and each person's
+  track record (on time, late, average days late, CSV). Staff see their own record only. The verdict and the to-dos come
+  from `lib/health.ts` (pure, unit-tested); a project's page opens with the same.
 - **History**: every change is in `audit_log` (append-only), with the reason a due date moved (required once a
   date is set: `actions/delivery.ts` `dueChangeReason`). Closing writes the closure snapshot (`closed_at`,
   `due_at_close`) so on-time never changes afterwards.
