@@ -146,4 +146,5 @@ check looks at the release folder, not only the file.
    a key used only for deploys), `VPS_HOST_KEY` (the server's `ssh-ed25519 ...` host key). The key's line in
    `~/.ssh/authorized_keys` starts `command="/var/www/planhr-releases/gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
    Environments `production` and `staging` exist on GitHub (Settings → Environments) so their runs are named.
-6. Sign-in needs Google or email set up in each `.env.local` (the commented lines there), then `pm2 reload`.
+6. Sign-in needs Google or email set up in each `.env.local` (the commented lines there), then `pm2 reload`. Invites
+   and email links need the email lines; without them the Admin page says no invite was sent.

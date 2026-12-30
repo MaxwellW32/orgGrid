@@ -9,6 +9,11 @@ Trackwise, its reference project.
 - **People and skills**: everyone with a title, department, reporting line and skills at a level (Beginner,
   Intermediate, Expert). An admin adds people (Admin, or `npm run user:add`); only people added may sign in
   (Google or an email link), plus `ADMIN_EMAILS`, who become admins on first sign-in.
+- **Invites**: adding someone emails them a button to the sign-in page (`lib/invite.ts`; nothing secret in it, nothing that
+  runs out). Admin adds one person or a pasted list (`lib/people-list.ts`, pure, unit-tested) and shows who is joined,
+  invited or neither. An added person's email counts as verified, or Better Auth refuses Google until they have used an email
+  link once. A new email address signs the person out and unlinks the old Google account. Test accounts on a built
+  server never send email: anyone can be staging's test admin.
 - **Organizations → projects → deliverables → tasks → subtasks**: HR or an admin adds a client and its projects, names one
   manager and uploads the SOW (kept in Postgres, `sow_documents`). The manager breaks the SOW into deliverables, each
   into tasks with assignees and due dates; a deliverable is ticked delivered once its tasks are done. A big task can be

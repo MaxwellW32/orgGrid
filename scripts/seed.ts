@@ -129,7 +129,7 @@ async function main() {
 
     for (const p of people) {
       const reportsToId = p.role === "staff" ? pick(managers).id : p.role === "manager" ? lorna.id : null;
-      await tx.insert(users).values({ id: p.id, name: p.name, email: p.email, role: p.role, title: p.title, department: p.department, location: p.location, reportsToId, emailVerified: true });
+      await tx.insert(users).values({ id: p.id, name: p.name, email: p.email, role: p.role, title: p.title, department: p.department, location: p.location, reportsToId, emailVerified: true, joinedAt: new Date() });
       for (const [skill, level] of p.skills) await tx.insert(userSkills).values({ userId: p.id, skillId: skillIds.get(skill)!, level }).onConflictDoNothing();
     }
 

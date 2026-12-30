@@ -1,13 +1,16 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { sessions, skills, userSkills, users } from "@/db/schema";
-import { GuardError, ok, type ActionResult } from "@/lib/action-result";
+import { accounts, sessions, skills, userSkills, users } from "@/db/schema";
+import { GuardError, ok, runAction, type ActionResult } from "@/lib/action-result";
 import { LIMITS, ROLES, SKILL_LEVELS } from "@/lib/constants";
 import { diff, record } from "@/lib/dal/audit";
 import { checkbox, formAction, id, optionalId, optionalText, requiredText } from "@/lib/forms";
+import { INVITE_PROBLEM, sendInvite, type InviteOutcome } from "@/lib/invite";
+import { PEOPLE_LIST_MAX, readPeopleList } from "@/lib/people-list";
 import { canAdminister, canEditSkillsOf } from "@/lib/permissions";
 import { requireAllowed, requireViewer } from "@/lib/viewer";
 
@@ -30,18 +33,66 @@ async function emailTaken(email: string, except?: string) {
   return Boolean(row && row.id !== except);
 }
 
-/** An admin gives someone a login: they can then sign in with Google or an email link at that address. */
+/**
+ * An admin gives someone a login: they can then sign in with Google or an email link at that address. Both prove the
+ * address is theirs, and there are no passwords, so it counts as verified from the start: otherwise Better Auth would
+ * refuse Google until they had used an email link once.
+ */
 export async function createPerson(form: FormData): Promise<ActionResult<{ id: string }>> {
-  return formAction("createPerson", z.object(personFields), form, async (data) => {
+  return formAction("createPerson", z.object({ ...personFields, invite: checkbox }), form, async ({ invite, ...data }) => {
     const viewer = await requireAllowed(canAdminister);
     if (await emailTaken(data.email)) throw new GuardError("conflict", "Someone already has that email address.");
     const created = await db.transaction(async (tx) => {
-      const [person] = await tx.insert(users).values({ ...data, id: crypto.randomUUID() }).returning({ id: users.id });
+      const [person] = await tx.insert(users).values({ ...data, id: crypto.randomUUID(), emailVerified: true }).returning({ id: users.id });
       await record(tx, { actorId: viewer.userId, entityType: "user", entityId: person.id, action: "created", summary: `Added ${data.name} (${data.role})`, after: data });
       return person;
     });
-    return ok({ id: created.id }, `${data.name} can now sign in with ${data.email}.`);
+    if (!invite) return ok({ id: created.id }, `${data.name} can now sign in with ${data.email}.`);
+    const outcome = await sendInvite({ id: created.id, ...data }, viewer);
+    return ok({ id: created.id }, outcome === "sent" ? `${data.name} is added. We emailed them an invite.` : `${data.name} is added. ${INVITE_PROBLEM[outcome]}`);
   });
+}
+
+/** A pasted list, read as the pop-up showed it (lib/people-list.ts). Whoever is here already is left as they are. */
+export async function createPeople(input: { text: string; role: string }): Promise<ActionResult<{ ids: string[] }>> {
+  const result = await runAction("createPeople", z.object({ text: z.string().max(50_000, "That list is too long. Add it in parts."), role: z.enum(ROLES) }), input, async ({ text, role }) => {
+    const viewer = await requireAllowed(canAdminister);
+    const { people } = readPeopleList(text, role);
+    if (people.length === 0) throw new GuardError("conflict", "There is nobody to add in that list.");
+    if (people.length > PEOPLE_LIST_MAX) throw new GuardError("conflict", `Add at most ${PEOPLE_LIST_MAX} people at a time.`);
+    const ids = await db.transaction(async (tx) => {
+      const here = await tx.select({ email: sql<string>`lower(${users.email})` }).from(users).where(inArray(sql`lower(${users.email})`, people.map((p) => p.email)));
+      const taken = new Set(here.map((r) => r.email));
+      const added: string[] = [];
+      for (const person of people) {
+        if (taken.has(person.email)) continue;
+        const [row] = await tx.insert(users).values({ ...person, id: crypto.randomUUID(), emailVerified: true }).onConflictDoNothing().returning({ id: users.id });
+        if (!row) continue;
+        await record(tx, { actorId: viewer.userId, entityType: "user", entityId: row.id, action: "created", summary: `Added ${person.name} (${person.role}) from a list`, after: person });
+        added.push(row.id);
+      }
+      return added;
+    });
+    if (ids.length === 0) throw new GuardError("conflict", "Everyone in that list is here already.");
+    return ok({ ids });
+  });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** How many one request sends: the pop-up asks again for the rest, so a long list never runs out of time. */
+const INVITES_AT_ONCE = 5;
+
+/** Emails an invite to people who haven't signed in yet. */
+export async function sendInvites(input: { ids: string[] }): Promise<ActionResult<{ outcomes: InviteOutcome[] }>> {
+  const result = await runAction("sendInvites", z.object({ ids: z.array(id).min(1).max(INVITES_AT_ONCE) }), input, async ({ ids }) => {
+    const viewer = await requireAllowed(canAdminister);
+    const people = await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(and(inArray(users.id, ids), eq(users.active, true)));
+    if (people.length === 0) throw new GuardError("not_found");
+    return ok({ outcomes: await Promise.all(people.map((person) => sendInvite(person, viewer))) });
+  });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
 export async function updatePerson(form: FormData): Promise<ActionResult> {
@@ -50,15 +101,22 @@ export async function updatePerson(form: FormData): Promise<ActionResult> {
     if (data.reportsToId === userId) throw new GuardError("conflict", "Someone can't report to themselves.");
     if (await emailTaken(data.email, userId)) throw new GuardError("conflict", "Someone already has that email address.");
     if (userId === viewer.userId && data.role !== "admin") throw new GuardError("conflict", "You can't take away your own admin role.");
-    await db.transaction(async (tx) => {
+    const reinvite = await db.transaction(async (tx) => {
       const [before] = await tx.select().from(users).where(eq(users.id, userId));
       if (!before) throw new GuardError("not_found");
       const change = diff(before, data);
-      if (!change) return;
-      await tx.update(users).set(data).where(eq(users.id, userId));
+      if (!change) return false;
+      const moved = before.email.toLowerCase() !== data.email;
+      await tx.update(users).set({ ...data, ...(moved ? { emailVerified: true, ...(userId === viewer.userId ? {} : { invitedAt: null, joinedAt: null }) } : {}) }).where(eq(users.id, userId));
+      if (moved) {
+        // The old address opens nothing any more: neither the Google account linked to it nor where it is signed in.
+        await tx.delete(accounts).where(eq(accounts.userId, userId));
+        if (userId !== viewer.userId) await tx.delete(sessions).where(eq(sessions.userId, userId));
+      }
       await record(tx, { actorId: viewer.userId, entityType: "user", entityId: userId, action: "edited", summary: `Edited ${data.name}`, ...change });
+      return moved && before.active && userId !== viewer.userId;
     });
-    return ok(undefined, "Saved.");
+    return ok(undefined, reinvite ? "Saved. They sign in with the new address now: invite them again from the Admin page." : "Saved.");
   });
 }
 
