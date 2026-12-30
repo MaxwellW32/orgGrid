@@ -78,11 +78,11 @@ export function navGroups(v: Viewer): NavGroup[] {
         { href: "/home", label: "Home" },
         // HR and admins are never booked on projects, so no task is ever theirs.
         ...only(!books, { href: "/my-tasks", label: "My tasks" }),
-        ...only(!staff, { href: "/plan", label: "Weekly plan" }),
-        ...only(!staff, { href: "/requests", label: "Requests" }),
+        ...only(!staff, { href: "/plan", label: "Weekly schedule" }),
+        ...only(!staff && !books, { href: "/requests", label: "Requests" }),
       ],
     },
-    { label: "Clients", items: [{ href: "/organizations", label: "Clients and projects" }] },
+    { label: "Clients", items: [{ href: "/organizations", label: "Clients" }, { href: "/projects", label: "Projects" }] },
     {
       label: "People",
       items: [

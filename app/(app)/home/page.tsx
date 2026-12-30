@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlanWeek, WeekNav } from "@/components/plan";
-import { RequestList } from "@/components/request-list";
+import { StaffingHome } from "@/components/staffing-home";
 import { TaskList } from "@/components/task-list";
-import { Due, Empty, Kind, NameList, PageHeader, Progress, Section, StatList } from "@/components/ui";
+import { Tour } from "@/components/tour";
+import { Due, Empty, Kind, PageHeader, Progress, Section } from "@/components/ui";
 import { addDays, formatDay, today, type Day } from "@/lib/dates";
 import { deliverablesOf, tasksOfPerson } from "@/lib/dal/delivery";
-import { listPeople } from "@/lib/dal/people";
 import { weeklyPlan, weekFrom } from "@/lib/dal/plan";
 import { openableProjects, projectProgress, projectTeam, visibleProjects } from "@/lib/dal/projects";
-import { listRequests } from "@/lib/dal/requests";
 import type { Viewer } from "@/lib/permissions";
-import { requireViewer } from "@/lib/viewer";
+import { tourFor } from "@/lib/tour";
+import { requireViewer, signInKey } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -20,11 +20,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const week = weekFrom((await searchParams).week);
   return (
     <>
-      <div className="peak-backdrop" aria-hidden />
-      <PageHeader title={`Hello, ${viewer.name.split(" ")[0]}`} subtitle={formatDay(today(), true)} />
+      <PageHeader
+        pinActions
+        title={`Hello, ${viewer.name.split(" ")[0]}`}
+        subtitle={formatDay(today(), true)}
+        actions={<Tour key={viewer.userId} userId={viewer.userId} signIn={await signInKey()} steps={tourFor(viewer)} />}
+      />
       {viewer.role === "manager" ? <ManagerHome viewer={viewer} week={week} /> : null}
       {viewer.role === "staff" ? <StaffHome viewer={viewer} /> : null}
-      {viewer.role === "hr" || viewer.role === "admin" ? <StaffingHome viewer={viewer} week={week} /> : null}
+      {viewer.role === "hr" || viewer.role === "admin" ? <StaffingHome viewer={viewer} /> : null}
     </>
   );
 }
@@ -38,7 +42,7 @@ async function WeekSection({ viewer, week, managerId }: { viewer: Viewer; week: 
       title={managerId ? "Your team's week" : "The week"}
       actions={
         <Link className="link" href={planHref({ view: "full" })}>
-          Full plan
+          Full schedule
         </Link>
       }
     >
@@ -209,62 +213,6 @@ async function StaffHome({ viewer }: { viewer: Viewer }) {
           </Section>
         );
       })}
-    </>
-  );
-}
-
-/** HR and admins: four numbers that open the people behind them, the requests to decide, then everyone's week. */
-async function StaffingHome({ viewer, week }: { viewer: Viewer; week: Day }) {
-  const day = today();
-  const soon = addDays(day, 14);
-  const [people, pending, now] = await Promise.all([listPeople(), listRequests(viewer, ["pending"]), weeklyPlan()]);
-  const bench = people.filter((p) => p.role === "staff" && p.currentProjects.length === 0);
-  const overdue = now.rows.filter((r) => r.cells[0]!.state === "overdue");
-  const ending = people
-    .flatMap((p) => p.currentProjects.flatMap((b) => (p.role === "staff" && b.end !== null && b.end <= soon ? [{ person: p, project: b.projectName, end: b.end }] : [])))
-    .sort((a, b) => a.end.localeCompare(b.end));
-  return (
-    <>
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatList label="On the bench" value={bench.length} title={`On the bench (${bench.length})`}>
-          <NameList
-            empty="Everyone is on a project."
-            rows={bench.map((p) => ({ key: p.id, href: `/people/${p.id}`, name: p.name, note: p.title, fact: <span className="text-muted">{p.skills.slice(0, 2).map((s) => s.name).join(", ")}</span> }))}
-          />
-        </StatList>
-        <StatList label="Requests waiting" value={pending.length} tone={pending.length ? "warn" : undefined} title={`Requests waiting (${pending.length})`}>
-          <NameList
-            empty="No requests waiting."
-            rows={pending.map((r) => ({ key: r.id, href: `/people/${r.userId}`, name: r.personName, note: `For ${r.projectName} · ${r.organizationName}`, fact: <span className="text-muted">{r.requestedByName}</span> }))}
-          />
-          <p className="mt-5">
-            <Link className="btn" href="/requests">
-              Go to requests
-            </Link>
-          </p>
-        </StatList>
-        <StatList label="Overdue this week" value={overdue.length} tone={overdue.length ? "danger" : "ok"} title={`Overdue this week (${overdue.length})`}>
-          <NameList
-            empty="Nobody has anything overdue."
-            rows={overdue.map((r) => {
-              const late = r.cells[0]!.tasks.filter((t) => t.state === "overdue");
-              return { key: r.person.id, href: `/people/${r.person.id}`, name: r.person.name, note: late.map((t) => t.title).join(", "), fact: <span className="font-semibold text-danger">Since {formatDay(late[0]?.dueDate)}</span> };
-            })}
-          />
-        </StatList>
-        <StatList label="Free within two weeks" value={ending.length} title={`Bookings ending by ${formatDay(soon)}`}>
-          <NameList
-            empty="No bookings end in the next two weeks."
-            rows={ending.map((e) => ({ key: `${e.person.id}-${e.project}`, href: `/people/${e.person.id}`, name: e.person.name, note: e.project, fact: <span className="text-muted">Ends {formatDay(e.end)}</span> }))}
-          />
-        </StatList>
-      </div>
-      {pending.length ? (
-        <Section title="Requests to decide" actions={<Link className="link" href="/requests">All requests</Link>}>
-          <RequestList rows={pending.slice(0, 5)} viewer={viewer} canOpen={() => true} />
-        </Section>
-      ) : null}
-      <WeekSection viewer={viewer} week={week} />
     </>
   );
 }

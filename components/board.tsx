@@ -14,7 +14,7 @@ export function Board({ tasks, today, showProject = false, canMove }: { tasks: T
         const column = tasks.filter((t) => t.status === status && (status !== "done" || (t.closedAt && dayOf(t.closedAt) >= recent)));
         return (
           <section key={status} aria-label={TASK_STATUS_LABEL[status]}>
-            <h2 className="mb-2 flex items-baseline gap-2 font-sans font-semibold">
+            <h2 className="card mb-3 flex items-baseline gap-2 px-4 py-2 font-sans font-semibold">
               {TASK_STATUS_LABEL[status]}
               <span className="text-sm font-normal text-muted">
                 {column.length}
@@ -22,7 +22,7 @@ export function Board({ tasks, today, showProject = false, canMove }: { tasks: T
               </span>
             </h2>
             <ul className="space-y-3">
-              {column.length === 0 ? <li className="rounded-lg border border-dashed border-line px-4 py-4 text-center text-sm text-muted">Nothing here</li> : null}
+              {column.length === 0 ? <li className="rounded-lg border border-dashed border-line bg-surface px-4 py-4 text-center text-sm text-muted">Nothing here</li> : null}
               {column.map((t) => (
                 <li key={t.id} className="card card-pad">
                   <Link href={`/tasks/${t.id}`} className="font-semibold hover:text-brand hover:underline">

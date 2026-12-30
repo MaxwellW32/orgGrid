@@ -121,7 +121,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
           )}
         </Section>
       )}
-      {projects.length === 0 ? <p className="text-sm text-muted">{books ? "Add a project first to book people on it." : "You need a project of your own before you can request people."}</p> : null}
+      {projects.length === 0 ? <p className="card px-4 py-3 text-sm text-muted">{books ? "Add a project first to book people on it." : "You need a project of your own before you can request people."}</p> : null}
     </>
   );
 }

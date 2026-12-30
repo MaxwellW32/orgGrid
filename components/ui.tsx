@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Dialog } from "@/components/dialog";
@@ -8,10 +8,16 @@ import { WEEK_STATE_LABEL, type WeekState } from "@/lib/delivery";
 
 export type Crumb = { href: string; label: string };
 
-/** The page's title, the way back up (client, then project, …) and what you can do here. */
-export function PageHeader({ title, subtitle, actions, crumbs = [], kind }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; kind?: string }) {
+/** The page's title, the way back up (crumbs: client, then project, …; or `back`: one link with an arrow) and what you can do here. */
+export function PageHeader({ title, subtitle, actions, crumbs = [], back, kind, pinActions = false }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; crumbs?: Crumb[]; back?: Crumb; kind?: string; /** Keeps the actions at the top right on a phone too, instead of under the title. */ pinActions?: boolean }) {
   return (
-    <header className="mb-6">
+    <header className="card card-pad mb-6">
+      {back ? (
+        <Link href={back.href} className="link mb-3 inline-flex items-center gap-2 pointer-coarse:min-h-11">
+          <ArrowLeft aria-hidden size={18} />
+          {back.label}
+        </Link>
+      ) : null}
       {crumbs.length ? (
         <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
           <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -26,13 +32,13 @@ export function PageHeader({ title, subtitle, actions, crumbs = [], kind }: { ti
           </ol>
         </nav>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className={`flex items-start justify-between gap-y-3 ${pinActions ? "gap-x-3" : "flex-wrap gap-x-6"}`}>
         <div className="min-w-0">
           {kind ? <Kind>{kind}</Kind> : null}
           <h1 className="h1">{title}</h1>
           {subtitle ? <div className="mt-1 max-w-3xl text-muted">{subtitle}</div> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className={`flex flex-wrap items-center gap-2 ${pinActions ? "shrink-0" : ""}`}>{actions}</div> : null}
       </div>
     </header>
   );
@@ -102,7 +108,8 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   return <span className={`badge ${taskTone[status]}`}>{TASK_STATUS_LABEL[status]}</span>;
 }
 
-const projectTone: Record<ProjectStatus, string> = { planned: "badge-muted", active: "badge-brand", closed: "badge-muted" };
+/** Not started is red, under way is yellow, finished is green (the guide's status colours). */
+const projectTone: Record<ProjectStatus, string> = { planned: "badge-danger", active: "badge-warn", closed: "badge-ok" };
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <span className={`badge ${projectTone[status]}`}>{PROJECT_STATUS_LABEL[status]}</span>;
 }
@@ -112,8 +119,8 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
   return <span className={`badge ${requestTone[status]}`}>{REQUEST_STATUS_LABEL[status]}</span>;
 }
 
-const weekTone: Record<WeekState, string> = { free: "badge badge-brand", on_track: "text-xs text-ok", at_risk: "badge badge-warn", overdue: "badge badge-danger" };
-/** On track is the normal case, so it is quiet text; the others are badges. */
+const weekTone: Record<WeekState, string> = { free: "badge badge-brand", on_track: "badge badge-ok", at_risk: "badge badge-warn", overdue: "badge badge-danger" };
+/** The word on its status colour, as the brand guide pairs them. */
 export function WeekStateBadge({ state }: { state: WeekState }) {
   return <span className={`whitespace-nowrap ${weekTone[state]}`}>{WEEK_STATE_LABEL[state]}</span>;
 }
@@ -206,7 +213,7 @@ export function NameList({ rows, empty }: { rows: { key: string; href: string; n
 /** Filters above a list. */
 export function FilterBar({ children, clearHref }: { children: ReactNode; clearHref?: string | null }) {
   return (
-    <form className="mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+    <form className="card card-pad mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
       {children}
       <div className="col-span-2 flex gap-2">
         <button className="btn btn-primary">Filter</button>
@@ -221,7 +228,7 @@ export function FilterBar({ children, clearHref }: { children: ReactNode; clearH
 }
 
 /** Two or more ways to look at the same page. */
-export function Views({ label, items }: { label: string; items: { href: string; label: string; active: boolean }[] }) {
+export function Views({ label, items }: { label: string; items: { href: string; label: ReactNode; active: boolean }[] }) {
   return (
     <nav aria-label={label} className="inline-flex rounded-md border border-line bg-surface p-1">
       {items.map((item) => (

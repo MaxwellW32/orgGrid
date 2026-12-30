@@ -61,7 +61,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <>
       <PageHeader
         crumbs={[
-          { href: "/organizations", label: "Clients and projects" },
+          { href: "/projects", label: "Projects" },
           { href: `/organizations/${project.organizationId}`, label: project.organizationName },
         ]}
         kind="Project"
@@ -130,7 +130,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </div>
 
         <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <h2 className="h2">Deliverables</h2>
               {list.length ? <Progress done={progress.deliverablesDone} total={progress.deliverables} noun="deliverables" /> : null}

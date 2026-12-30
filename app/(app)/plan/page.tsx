@@ -10,12 +10,12 @@ import { allProjectsForChart, managers, openableProjects } from "@/lib/dal/proje
 import { WEEK_STATE_LABEL, type WeekState } from "@/lib/delivery";
 import { requireViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Weekly plan" };
+export const metadata: Metadata = { title: "Weekly schedule" };
 
 const STATES: WeekState[] = ["overdue", "at_risk", "on_track", "free"];
 const FULL_PLAN_WEEKS = 6;
 
-/** One week at a time; the full plan (`?view=full`) puts several side by side. */
+/** One week at a time; the full schedule (`?view=full`) puts several side by side. */
 export default async function PlanPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const viewer = await requireViewer();
   if (viewer.role === "staff") redirect(`/reports/people/${viewer.userId}`);
@@ -40,14 +40,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader
-        title="Weekly plan"
+        title="Weekly schedule"
         subtitle="Who is on what, and what is due."
         actions={
           <Views
             label="How many weeks"
             items={[
               { href: hrefWith({ view: "" }), label: "One week", active: !full },
-              { href: hrefWith({ view: "full" }), label: "Full plan", active: full },
+              { href: hrefWith({ view: "full" }), label: "Full schedule", active: full },
             ]}
           />
         }
@@ -103,7 +103,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <WeekNav start={start} thisWeek={plan.thisWeek} weeks={full ? FULL_PLAN_WEEKS : 1} hrefFor={(week) => hrefWith({ week: week === plan.thisWeek ? "" : week })} />
         {full ? <PlanGrid weeks={plan.weeks} rows={plan.rows} thisWeek={plan.thisWeek} canOpen={canOpen} /> : <PlanWeek rows={plan.rows} canOpen={canOpen} />}
       </Section>
-      <p className="max-w-3xl text-xs text-muted">
+      <p className="card px-4 py-3 text-xs text-muted">
         Overdue: a task&apos;s due date has passed and it is still open. At risk: something due this week or next hasn&apos;t started or is blocked. Free: on no project that week.
       </p>
     </>

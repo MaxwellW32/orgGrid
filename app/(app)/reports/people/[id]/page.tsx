@@ -110,7 +110,7 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
               <ul className="divide-y divide-line">
                 {report.pastProjects.map((p) => (
                   <li key={`${p.projectId}-${p.startDate}`} className="px-4 py-3">
-                    <LinkIf ok={canOpen(p.projectId)} href={`/projects/${p.projectId}`}>
+                    <LinkIf ok={canOpen(p.projectId)} href={`/projects/${p.projectId}`} className="link-project">
                       {p.projectName}
                     </LinkIf>
                     <div className="text-sm text-muted">{p.organizationName}</div>

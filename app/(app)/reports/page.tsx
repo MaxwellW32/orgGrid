@@ -99,7 +99,7 @@ async function People({ range: key }: { range?: string }) {
         )}
       </Section>
       {rows.length < people.length ? (
-        <p className="text-xs text-muted">
+        <p className="card px-4 py-3 text-xs text-muted">
           {people.length - rows.length} people with nothing finished in this period and nothing open aren&apos;t listed.
         </p>
       ) : null}
@@ -131,7 +131,7 @@ async function Projects({ viewer }: { viewer: Viewer }) {
             {projects.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
+                  <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
                     {p.name}
                   </LinkIf>
                 </td>

@@ -165,6 +165,10 @@
   .link {
     @apply font-semibold text-brand hover:text-brand-strong hover:underline;
   }
+  /* A project's name: the other way round, Dusk that brightens to Bluepeak Blue. */
+  .link-project {
+    @apply font-semibold text-brand-strong hover:text-brand hover:underline;
+  }
   .h1 {
     @apply font-heading text-3xl font-semibold;
   }
@@ -172,7 +176,7 @@
     @apply font-heading text-xl font-semibold;
   }
 
-  /* Home's artwork: the Bluepeak symbol as a poster, on light blue. */
+  /* Shared page artwork; navigation keeps its own opaque surface. */
   .peak-backdrop {
     @apply pointer-events-none fixed inset-0 -z-10 bg-brand-soft;
   }

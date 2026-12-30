@@ -71,7 +71,7 @@ export function PlanWeek({ rows, canOpen, limit, moreHref }: { rows: PlanRow[]; 
                 {cell.projects.length === 0 ? <span className="text-sm text-muted">On no project</span> : null}
                 {cell.projects.map((p) => (
                   <div key={p.id} className="mb-1 last:mb-0">
-                    <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
+                    <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
                       {p.name}
                     </LinkIf>
                     <div className="text-sm text-muted">{p.organizationName}</div>
@@ -106,11 +106,11 @@ export function PlanWeek({ rows, canOpen, limit, moreHref }: { rows: PlanRow[]; 
 
 const cellTone: Record<WeekState, string> = { free: "bg-brand-soft/50", on_track: "", at_risk: "bg-warn-soft/50", overdue: "bg-danger-soft/50" };
 
-/** The full plan: people down the side, several weeks across. Every cell says its state in words. */
+/** The full schedule: people down the side, several weeks across. Every cell says its state in words. */
 export function PlanGrid({ weeks, rows, thisWeek, canOpen }: { weeks: Day[]; rows: PlanRow[]; thisWeek: Day; canOpen: CanOpen }) {
   if (rows.length === 0) return <Empty>Nobody matches.</Empty>;
   return (
-    <div className="max-h-[75vh] overflow-auto" tabIndex={0} role="region" aria-label="Full plan">
+    <div className="max-h-[75vh] overflow-auto" tabIndex={0} role="region" aria-label="Full schedule">
       <table className="table min-w-max">
         <thead className="sticky top-0 z-20 bg-surface">
           <tr>
