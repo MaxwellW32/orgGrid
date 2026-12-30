@@ -17,7 +17,7 @@
  *     stops before the build, while the live app keeps running. A rename looks like a drop plus an add, and
  *     only a person can say which it is.
  *
- * Every deploy remembers its environment's database host (ORGGRID_SCHEMA_HOST_FILE) and refuses to touch a
+ * Every deploy remembers its environment's database host (PLANHR_SCHEMA_HOST_FILE) and refuses to touch a
  * different one, so an .env.local that points staging at production stops instead of dropping production's columns.
  *
  * Exit codes: 0 the database is ready (changed or not), 2 an operator is needed, 1 something failed.
@@ -39,10 +39,10 @@ import * as schema from "../../db/schema";
 const OPERATOR = 2;
 const dryRun = process.argv.includes("--dry-run");
 const after = process.argv.includes("--phase=after");
-const hostFile = process.env.ORGGRID_SCHEMA_HOST_FILE;
-const droppedFile = process.env.ORGGRID_SCHEMA_DROPPED_FILE;
-const environment = process.env.ORGGRID_SCHEMA_ENV ?? "this";
-const backupRoot = process.env.ORGGRID_SCHEMA_BACKUPS ?? path.join("backups", "schema");
+const hostFile = process.env.PLANHR_SCHEMA_HOST_FILE;
+const droppedFile = process.env.PLANHR_SCHEMA_DROPPED_FILE;
+const environment = process.env.PLANHR_SCHEMA_ENV ?? "this";
+const backupRoot = process.env.PLANHR_SCHEMA_BACKUPS ?? path.join("backups", "schema");
 const KEEP_BACKUPS = 10;
 
 class NeedsOperator extends Error {}

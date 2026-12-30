@@ -1,4 +1,4 @@
-# orgGrid
+# PlanHR
 
 Bluepeak's staffing and delivery app (the Intellibus capstone): who works here and what they can do, who is on which
 client project and until when, and whether each project's SOW is being delivered on time. Built on the structure of
@@ -9,9 +9,12 @@ Trackwise, its reference project.
 - **People and skills**: everyone with a title, department, reporting line and skills at a level (Beginner,
   Intermediate, Expert). An admin adds people (Admin, or `npm run user:add`); only people added may sign in
   (Google or an email link), plus `ADMIN_EMAILS`, who become admins on first sign-in.
-- **Organizations → projects → deliverables → tasks**: HR or an admin adds a client and its projects, names one
+- **Organizations → projects → deliverables → tasks → subtasks**: HR or an admin adds a client and its projects, names one
   manager and uploads the SOW (kept in Postgres, `sow_documents`). The manager breaks the SOW into deliverables, each
-  into tasks with steps, assignees and due dates; a deliverable is ticked delivered once its tasks are done.
+  into tasks with assignees and due dates; a deliverable is ticked delivered once its tasks are done. A big task can be
+  split into subtasks (`tasks.parent_task_id`, one level): tasks in every way, with their own person, date, comments
+  and place in the plan and track record. A task can't be done while a subtask is open, progress counts main tasks
+  only, and the person doing a task can add subtasks for themselves (planners, for anyone on the project).
 - **Clients** (`/organizations`) lists each client with its project names; **Projects** (`/projects`) is the table of all of
   them with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
 - **Capacity is counted in projects, never hours** (`lib/capacity.ts`): staff are on one project at a time,
@@ -46,6 +49,12 @@ projects and tasks, their own skills and record).
   It opens by itself only when signing in lands on Home, once per sign-in (`signInKey`, localStorage), until the person
   finishes it. `scripts/test-browser.mjs` turns it off unless `--tour` is given.
 
+## The name
+
+The app is **PlanHR** (`APP_NAME`, `lib/constants.ts`): on screen, in the code, in every database and on the server.
+**orgGrid** is the team that builds it, not the app. **Bluepeak** is the company using it. The app carried the team's name
+at first; `npm run dev` still moves a practice database from then to the new name.
+
 ## Conventions (as in Trackwise)
 
 - Next.js 16.4.1 (`cacheComponents` off), React 19, Better Auth, Drizzle on Postgres, Tailwind 4, zod 4.
@@ -54,8 +63,9 @@ projects and tasks, their own skills and record).
   `ActionResult` (`lib/forms.ts` `formAction`). Forms use `components/action-form.tsx`, which submits by hand so
   React 19 does not clear the fields after each save.
 - Days are `YYYY-MM-DD` strings in Bluepeak's time zone (America/Jamaica, `lib/dates.ts`).
-- Schema in `db/schema.ts`, no migrations folder. Locally `npm run db:local` (an embedded Postgres on 5546) and
-  `npm run db:push`; `npm run db:seed` fills it with Bluepeak demo data (refuses when a real person exists).
+- Schema in `db/schema.ts`, no migrations folder. Locally `npm run dev` applies additions by itself
+  (an embedded Postgres on 5546; `npm run db:local` runs it alone). `npm run db:push` also applies removals and renames;
+  `npm run db:seed` empties it and fills it with Bluepeak demo data (refuses when a real person exists).
   On the server, deploys apply the schema themselves (docs/DEPLOY.md): **additions go in by themselves, removals go
   after the switch by themselves, a rename stops the deploy** for a person to plan.
 - Checks before calling anything done: `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run build`, and
@@ -63,10 +73,12 @@ projects and tasks, their own skills and record).
 
 ## Trying it locally
 
-Local dev shares the **staging database** on the VPS, as in Trackwise (DATABASE_URL over verified SSL,
-docs/DEPLOY.md "The staging database from outside"; production's database is never reachable from outside). Then
-`npm run dev` (port 3020). Or use a database of your own: `npm run db:local` (leave it running), `npm run db:push`,
-`npm run db:seed` (it empties the database first: never run it against staging once real people use it). Sign in as a
+`npm run dev` (port 3020) does all of it (`scripts/dev.mjs`): makes `.env.local` when there is none, starts the
+**practice database** on this computer (`scripts/local-db.mjs`), adds what this branch's tables need, fills it with
+made-up people when it is empty, and starts the app. Three databases, never shared: one per laptop, staging's and
+production's. `npm run dev -- --fresh` empties the practice database and fills it again: for new dates, or when a branch
+changes tables in a way it can't do by itself (a rename). With any other DATABASE_URL it only starts the app, and
+changes no tables. Never run `db:push` or `db:seed` against staging. Sign in as a
 seeded persona with `GET /api/test-login?as=<admin|hr|manager|manager2|staff|booked>&secret=<TEST_MODE_SECRET>&to=/home`
 (development builds only, `lib/test-mode.ts`), or `node scripts/test-browser.mjs <persona> [path] [--width=390]` for a
 screenshot in `.test-shots/`. Personas: Lorna Reid (admin), Hannah Clarke (HR), Tommy Grant (manager of the Telmid
@@ -75,13 +87,13 @@ Python/Flask, free), Kemar Lewis (staff, booked).
 
 **Demo sign-in** (`demoLoginEnabled`, `actions/demo-login.ts`, `components/demo-sign-in.tsx`): the login page lists
 the test accounts in a dropdown with "Sign in as", one click, no secret typed. On for a dev server with TEST_MODE_SECRET set and for staging with `DEMO_LOGIN=on` in its .env.local; never in
-the production release (its release folder is checked, whatever .env.local says). Only `@orggrid.test` accounts can be
+the production release (its release folder is checked, whatever .env.local says). Only `@planhr.test` accounts can be
 signed in this way; one browser profile holds one sign-in, so two people at once need two profiles.
 
 ## Branches and deploys
 
-`main` is production (https://orggrid.squaremaxtech.com), `staging` is staging
-(https://orggrid-staging.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
+`main` is production (https://planhr.squaremaxtech.com), `staging` is staging
+(https://planhr-staging.squaremaxtech.com). Work goes feature branch → pull request into `staging` → tried there
 → the same feature branch into `main`. Never branch from `staging` or merge it into a feature branch. A push to
 either branch deploys itself once the checks pass. Everything about the server is in docs/DEPLOY.md.
 

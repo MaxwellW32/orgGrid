@@ -28,14 +28,15 @@ export function Board({ tasks, today, showProject = false, canMove }: { tasks: T
                   <Link href={`/tasks/${t.id}`} className="font-semibold hover:text-brand hover:underline">
                     {t.title}
                   </Link>
+                  {t.parentTitle ? <div className="text-sm text-muted">Part of {t.parentTitle}</div> : null}
                   <div className="text-sm text-muted">{showProject ? `${t.projectName} · ${t.deliverableTitle}` : t.deliverableTitle}</div>
                   {showProject ? null : <div className="mt-1 text-sm">{t.assigneeName ?? <span className="text-muted">Nobody yet</span>}</div>}
                   {t.status === "blocked" && t.blockedReason ? <div className="mt-2 rounded bg-danger-soft px-2 py-1 text-sm text-danger">Blocked: {t.blockedReason}</div> : null}
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                     <Due date={t.dueDate} closed={t.status === "done"} today={today} />
-                    {t.steps ? (
+                    {t.subtaskCount ? (
                       <span className="text-muted">
-                        {t.stepsDone} of {t.steps} steps
+                        {t.subtasksDone} of {t.subtaskCount} subtasks done
                       </span>
                     ) : null}
                   </div>

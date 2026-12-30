@@ -5,15 +5,15 @@ import type { Role } from "@/lib/constants";
  * in a real browser. It only works when ALL of these hold:
  *   1. this is not a production build (`next start` / pm2 always run as production)
  *   2. TEST_MODE_SECRET is set in .env.local (16+ characters) and the request carries the same value
- *   3. the account is one of the seeded personas below (an @orggrid.test address)
+ *   3. the account is one of the seeded personas below (an @planhr.test address)
  *
- * set up:   npm run db:seed
+ * set up:   npm run dev (it adds the personas to an empty practice database)
  * sign in:  /api/test-login?as=<persona>&secret=<TEST_MODE_SECRET>&to=/home
  *
  * No email is ever sent to a .test address (lib/mail).
  */
 
-export const TEST_EMAIL_DOMAIN = "@orggrid.test";
+export const TEST_EMAIL_DOMAIN = "@planhr.test";
 
 type Persona = { email: string; name: string; role: Role; about: string };
 
@@ -41,9 +41,9 @@ export function testModeEnabled(): boolean {
   return process.env.NODE_ENV !== "production" && (process.env.TEST_MODE_SECRET ?? "").length >= 16;
 }
 
-/** The production release runs from /var/www/orggrid-releases/production (deploy.sh sets these, not .env.local). */
+/** The production release runs from /var/www/planhr-releases/production (deploy.sh sets these, not .env.local). */
 function isProductionRelease(env: Record<string, string | undefined>): boolean {
-  return [env.ORGGRID_RELEASE_DIR, env.ORGGRID_RELEASE_ROOT].some((dir) => /[\\/]production([\\/]|$)/.test(dir ?? ""));
+  return [env.PLANHR_RELEASE_DIR, env.PLANHR_RELEASE_ROOT].some((dir) => /[\\/]production([\\/]|$)/.test(dir ?? ""));
 }
 
 /**
@@ -51,7 +51,7 @@ function isProductionRelease(env: Record<string, string | undefined>): boolean {
  * role. No secret is typed: whoever can open the page can use it. On when:
  *   - a dev server with TEST_MODE_SECRET set (the same switch as test mode), or
  *   - a built server (staging) with DEMO_LOGIN=on in its .env.local,
- * and never in the production release, whatever its .env.local says. Only the @orggrid.test personas can be signed in.
+ * and never in the production release, whatever its .env.local says. Only the @planhr.test personas can be signed in.
  */
 export function demoLoginEnabled(env: Record<string, string | undefined> = process.env): boolean {
   if (isProductionRelease(env)) return false;

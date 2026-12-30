@@ -7,7 +7,7 @@ import { isTestEmail, TEST_PERSONAS, type TestPersona } from "@/lib/test-mode";
 /**
  * A Better Auth session for one of the seeded test personas, written straight into the sessions table, and the
  * cookie that carries it. Used by test mode (/api/test-login) and the demo sign-in (actions/demo-login.ts), which
- * check that they are switched on first (lib/test-mode.ts). Refuses anything but an @orggrid.test account.
+ * check that they are switched on first (lib/test-mode.ts). Refuses anything but a test account.
  */
 
 const COOKIE = "better-auth.session_token";

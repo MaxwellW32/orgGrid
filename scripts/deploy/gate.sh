@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The only thing GitHub's deploy key can run on the VPS. Its line in ~/.ssh/authorized_keys reads
 #
-#   command="/var/www/orggrid-releases/gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 AAAA... orggrid-deploy
+#   command="/var/www/planhr-releases/gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 AAAA... planhr-deploy
 #
 # so whatever the key asks for arrives here in SSH_ORIGINAL_COMMAND, and only these get through:
 #
@@ -14,8 +14,8 @@ set -euo pipefail
 read -r -a words <<< "${SSH_ORIGINAL_COMMAND:-}"
 folder_of() {
   case $1 in
-    production) echo /var/www/orgGrid ;;
-    staging) echo /var/www/orgGrid-staging ;;
+    production) echo /var/www/planhr ;;
+    staging) echo /var/www/planhr-staging ;;
     *) echo "[deploy] Unknown environment '$1'." >&2; exit 2 ;;
   esac
 }
@@ -23,7 +23,7 @@ case "${words[0]:-}:${#words[@]}" in
   deploy:3)
     folder=$(folder_of "${words[1]}")
     [[ ${words[2]} =~ ^[a-f0-9]{40}$ ]] || { echo "[deploy] Not a commit." >&2; exit 2; }
-    cd -- "$folder" && ORGGRID_EXPECT_COMMIT=${words[2]} exec bash deploy.sh
+    cd -- "$folder" && PLANHR_EXPECT_COMMIT=${words[2]} exec bash deploy.sh
     ;;
   rollback:2 | rollback:3)
     [[ ${words[1]} == production || ${words[1]} == staging ]] || { echo "[deploy] Unknown environment." >&2; exit 2; }
@@ -35,10 +35,10 @@ case "${words[0]:-}:${#words[@]}" in
     cd -- "$folder" && exec bash deploy.sh rollback
     ;;
   status:1)
-    cd /var/www/orgGrid && exec bash deploy.sh status
+    cd /var/www/planhr && exec bash deploy.sh status
     ;;
   *)
-    echo "[deploy] This key only deploys orgGrid: deploy <production|staging> <commit>, rollback <environment> [release], status." >&2
+    echo "[deploy] This key only deploys PlanHR: deploy <production|staging> <commit>, rollback <environment> [release], status." >&2
     exit 2
     ;;
 esac

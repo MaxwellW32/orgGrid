@@ -2,11 +2,11 @@
 # GitHub Actions' way into the VPS: asks the server's deploy gate (scripts/deploy/gate.sh, the only command the
 # deploy key may run) for a deploy or rollback, and reports back on the run page.
 #
-#   bash scripts/deploy/remote.sh <production|staging>              deploy ORGGRID_EXPECT_COMMIT
+#   bash scripts/deploy/remote.sh <production|staging>              deploy PLANHR_EXPECT_COMMIT
 #   bash scripts/deploy/remote.sh <production|staging> rollback [release]
 #
 # Needs the repository secrets VPS_HOST, VPS_USER, VPS_SSH_KEY and VPS_HOST_KEY in the environment, and
-# ORGGRID_EXPECT_COMMIT (the commit the checks passed on) for a deploy. It retries when the connection itself
+# PLANHR_EXPECT_COMMIT (the commit the checks passed on) for a deploy. It retries when the connection itself
 # fails (nothing reached deploy.sh, so nothing ran), never once deploy.sh has started. The [deploy] and [schema]
 # lines go on the run's summary page; warnings and the reason a deploy stopped become annotations at its top.
 set -euo pipefail
@@ -32,8 +32,8 @@ printf '%s\n' "$host_key" | tr -d '\r' > "$dir/known_hosts"
 if [[ ${1:-} == rollback ]]; then
   remote="rollback $environment ${2:-}"
 else
-  [[ $# == 0 && ${ORGGRID_EXPECT_COMMIT:-} =~ ^[a-f0-9]{40}$ ]] || { echo "::error::A deploy needs ORGGRID_EXPECT_COMMIT, a full commit id."; exit 2; }
-  remote="deploy $environment $ORGGRID_EXPECT_COMMIT"
+  [[ $# == 0 && ${PLANHR_EXPECT_COMMIT:-} =~ ^[a-f0-9]{40}$ ]] || { echo "::error::A deploy needs PLANHR_EXPECT_COMMIT, a full commit id."; exit 2; }
+  remote="deploy $environment $PLANHR_EXPECT_COMMIT"
 fi
 
 # An annotation is one line; GitHub reads %, CR and LF in it as escapes.

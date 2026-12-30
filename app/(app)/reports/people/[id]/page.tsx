@@ -66,6 +66,7 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
                             {item.title}
                           </LinkIf>
                           <div className="text-sm text-muted">
+                            {item.parentTitle ? `Part of ${item.parentTitle} · ` : ""}
                             {item.projectName} · {item.deliverableTitle}
                           </div>
                         </div>
@@ -93,7 +94,10 @@ export default async function PersonReportPage({ params }: { params: Promise<{ i
                       <LinkIf ok={canOpen(t.projectId)} href={`/tasks/${t.id}`}>
                         {t.title}
                       </LinkIf>
-                      <div className="text-sm text-muted">{t.projectName}</div>
+                      <div className="text-sm text-muted">
+                        {t.parentTitle ? `Part of ${t.parentTitle} · ` : ""}
+                        {t.projectName}
+                      </div>
                     </div>
                     <span className="shrink-0 text-sm">
                       <Due date={t.dueDate} today={day} />

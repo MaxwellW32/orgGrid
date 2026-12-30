@@ -1,10 +1,10 @@
 /**
  * Demo data: Bluepeak with about 60 people, 12 running projects across 8 client organizations, and the story from
- * the intake call (Telmid, Tommy, John Brown). Every account is an @orggrid.test address, so nobody gets email.
+ * the intake call (Telmid, Tommy, John Brown). Every account is an @planhr.test address, so nobody gets email.
  *
  *   npm run db:seed            (refuses when the database has any real person in it)
  *
- * It replaces everything in the database's orgGrid tables. Dates are relative to today, so the demo is always fresh.
+ * It replaces everything in the app's tables. Dates are relative to today, so the demo is always fresh.
  */
 import "./load-env";
 import { sql } from "drizzle-orm";
@@ -19,7 +19,6 @@ import {
   sessions,
   skills,
   staffingRequests,
-  taskSteps,
   tasks,
   userSkills,
   users,
@@ -67,7 +66,7 @@ function email(name: string) {
 }
 
 async function main() {
-  const real = await db.execute<{ n: number }>(sql`select count(*)::int as n from users where email not like ${`%${TEST_EMAIL_DOMAIN}`}`);
+  const real = await db.execute<{ n: number }>(sql`select count(*)::int as n from users where email not like '%.test'`);
   if (Number(real.rows[0]?.n ?? 0) > 0 && !process.argv.includes("--force")) {
     console.error("This database has real people in it. The seed replaces everything, so it stops here.");
     process.exit(1);
@@ -79,7 +78,7 @@ async function main() {
   const at = (d: string, hour = 15) => new Date(`${d}T${String(hour).padStart(2, "0")}:00:00-05:00`);
 
   await db.transaction(async (tx) => {
-    for (const table of [auditLog, comments, taskSteps, tasks, deliverables, staffingRequests, assignments, sessions, projects, organizations, userSkills, skills]) {
+    for (const table of [auditLog, comments, tasks, deliverables, staffingRequests, assignments, sessions, projects, organizations, userSkills, skills]) {
       await tx.delete(table);
     }
     await tx.delete(users);
@@ -254,6 +253,29 @@ async function main() {
               createdAt: at(startDate),
             })
             .returning({ id: tasks.id });
+          // Every deliverable's first task is split up, so the demo shows subtasks in each state.
+          for (const [n, piece] of (i === 0 ? ["First version", "Review and fixes"] : []).entries()) {
+            const pieceDue = addDays(taskDue, n - 1);
+            const pieceStatus: TaskStatus = closedAt || (n === 0 && status === "in_progress") ? "done" : n === 0 ? status : "todo";
+            // Finished by its own due date, and never after the task it is part of.
+            const finished = closedAt ?? at(addDays(pieceDue < day ? pieceDue : day, -1), 14);
+            await tx.insert(tasks).values({
+              projectId: project.id,
+              deliverableId: deliverable.id,
+              parentTaskId: task.id,
+              title: piece,
+              assigneeId: n === 0 ? assignee.id : team[(d + 1) % team.length]!.id,
+              dueDate: pieceDue,
+              status: pieceStatus,
+              blockedReason: pieceStatus === "blocked" ? "Waiting on the client's test environment" : null,
+              startedAt: pieceStatus === "todo" ? null : at(addDays(taskDue, -6)),
+              closedAt: pieceStatus === "done" ? finished : null,
+              dueAtClose: pieceStatus === "done" ? pieceDue : null,
+              position: n,
+              createdById: manager.id,
+              createdAt: at(startDate),
+            });
+          }
           if (closedAt) {
             await tx.insert(auditLog).values({ actorId: assignee.id, entityType: "task", entityId: task.id, projectId: project.id, action: "status", summary: `Moved "${part}" from In progress to Done`, at: closedAt, before: { status: "in_progress" }, after: { status: "done" } });
           }

@@ -45,7 +45,7 @@ export function canRequestStaff(v: Viewer, p: ProjectAccess): boolean {
   return v.role === "manager" && p.managerId === v.userId;
 }
 
-/** Status, progress, steps and comments on a task: whoever plans the project, and the task's assignee. */
+/** Status and subtasks of a task: whoever plans the project, and the task's assignee (who adds subtasks for themselves only). */
 export function canWorkOnTask(v: Viewer, p: ProjectAccess, task: { assigneeId: string | null }): boolean {
   return canPlanProject(v, p) || task.assigneeId === v.userId;
 }

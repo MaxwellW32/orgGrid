@@ -21,11 +21,11 @@ const contentSecurityPolicy = `
   .trim();
 
 // A server deploy builds each commit in its own folder (scripts/deploy/release.sh) and names it; the static files
-// of every live build are served from one shared folder under /orggrid-assets, so a page from the previous build
+// of every live build are served from one shared folder under /planhr-assets, so a page from the previous build
 // still loads its scripts during the switch.
-const releaseId = process.env.ORGGRID_RELEASE_ID;
+const releaseId = process.env.PLANHR_RELEASE_ID;
 const nextConfig: NextConfig = {
-  ...(releaseId ? { deploymentId: releaseId, generateBuildId: async () => releaseId, assetPrefix: "/orggrid-assets" } : {}),
+  ...(releaseId ? { deploymentId: releaseId, generateBuildId: async () => releaseId, assetPrefix: "/planhr-assets" } : {}),
   experimental: {
     // A SOW upload is up to 10 MB (LIMITS.sowBytes); nginx allows 15 MB (scripts/deploy/server-setup.sh).
     serverActions: { bodySizeLimit: "12mb" },

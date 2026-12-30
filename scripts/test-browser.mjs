@@ -1,5 +1,5 @@
 // Sign in as a test persona in headless Chrome and look at a screen (test mode — see lib/test-mode.ts).
-// Needs `npm run dev` running (port 3020) and `npm run test:seed` done once.
+// Needs `npm run dev` running (port 3020).
 //
 // Usage: node scripts/test-browser.mjs <persona|public> [path] [--width=390] [--height=844] [--wait=3500] [--out=name] [--full] [--base=http://localhost:3020]
 //   personas: admin, hr, manager, manager2, staff, booked (lib/test-mode.ts) · public (nobody)
@@ -123,7 +123,7 @@ const PAGE_HELPERS = `
 export async function openBrowser({ role = "public", width = 390, height = 844, dark = false, baseUrl = DEFAULT_BASE_URL, db = "local", org = null, tour = false } = {}) {
   const isMobile = width < 900;
   const port = 9400 + Math.floor(Math.random() * 500);
-  const profile = path.join(os.tmpdir(), `orggrid-test-profile-${port}`);
+  const profile = path.join(os.tmpdir(), `planhr-test-profile-${port}`);
   const chrome = spawn(
     findChrome(),
     [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars", ...(process.env.CI === "true" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"],

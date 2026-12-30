@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bookedUntil, capacityCheck, freeFrom, overlaps, type Booking } from "@/lib/capacity";
 import { addDays, dayOf, weekStart } from "@/lib/dates";
-import { closedTiming, daysLate, isOverdue, statusChange, trackRecord, weekState } from "@/lib/delivery";
+import { closedTiming, daysLate, isOverdue, nestSubtasks, statusChange, trackRecord, weekState } from "@/lib/delivery";
 import { demoLoginEnabled } from "@/lib/test-mode";
 import { canPlanProject, canRequestStaff, canSearchSkills, canViewProject, canWithdrawRequest, canWorkOnTask, navFor, type Viewer } from "@/lib/permissions";
 
@@ -69,6 +69,19 @@ describe("delivery", () => {
     expect(closedTiming(now, null)).toBe("no_due");
     expect(daysLate(now, "2027-01-10")).toBe(2);
     expect(daysLate(now, "2027-01-20")).toBe(0);
+  });
+
+  it("subtasks sit under their task, or on their own when it isn't in the list", () => {
+    const rows = [
+      { id: "b1", parentTaskId: "b" },
+      { id: "a", parentTaskId: null },
+      { id: "a1", parentTaskId: "a" },
+      { id: "a2", parentTaskId: "a" },
+    ];
+    expect(nestSubtasks(rows).map((r) => [r.id, r.subtasks.map((s) => s.id)])).toEqual([
+      ["b1", []],
+      ["a", ["a1", "a2"]],
+    ]);
   });
 
   it("overdue only while open", () => {
@@ -147,12 +160,12 @@ describe("demo sign-in switch", () => {
   });
   it("needs DEMO_LOGIN=on on a built server", () => {
     expect(demoLoginEnabled({ NODE_ENV: "production", TEST_MODE_SECRET: secret })).toBe(false);
-    expect(demoLoginEnabled({ NODE_ENV: "production", DEMO_LOGIN: "on", ORGGRID_RELEASE_DIR: "/var/www/orggrid-releases/staging/releases/x" })).toBe(true);
+    expect(demoLoginEnabled({ NODE_ENV: "production", DEMO_LOGIN: "on", PLANHR_RELEASE_DIR: "/var/www/planhr-releases/staging/releases/x" })).toBe(true);
   });
   it("is never on in the production release, whatever .env.local says", () => {
     const env = { NODE_ENV: "production", DEMO_LOGIN: "on", TEST_MODE_SECRET: secret };
-    expect(demoLoginEnabled({ ...env, ORGGRID_RELEASE_DIR: "/var/www/orggrid-releases/production/releases/x" })).toBe(false);
-    expect(demoLoginEnabled({ ...env, ORGGRID_RELEASE_ROOT: "/var/www/orggrid-releases/production" })).toBe(false);
-    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: secret, ORGGRID_RELEASE_ROOT: "/var/www/orggrid-releases/production" })).toBe(false);
+    expect(demoLoginEnabled({ ...env, PLANHR_RELEASE_DIR: "/var/www/planhr-releases/production/releases/x" })).toBe(false);
+    expect(demoLoginEnabled({ ...env, PLANHR_RELEASE_ROOT: "/var/www/planhr-releases/production" })).toBe(false);
+    expect(demoLoginEnabled({ NODE_ENV: "development", TEST_MODE_SECRET: secret, PLANHR_RELEASE_ROOT: "/var/www/planhr-releases/production" })).toBe(false);
   });
 });

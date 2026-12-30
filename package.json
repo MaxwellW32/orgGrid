@@ -1,9 +1,9 @@
 {
-  "name": "orggrid",
+  "name": "planhr",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack --port 3020",
+    "dev": "node scripts/dev.mjs --webpack",
     "build": "next build --webpack",
     "start": "next start --port 3020",
     "lint": "eslint",

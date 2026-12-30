@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# One-time setup of the VPS for orgGrid. Run it once, with sudo, as the app user:
+# One-time setup of the VPS for PlanHR. Run it once, with sudo, as the app user:
 #
 #   sudo bash server-setup.sh <your sign-in email>
 #
 # It is safe to run again: every step checks first and skips what is already there. What it does:
 #   1. a 4 GiB swap file if the server has none (a Next.js build on this 1-CPU, 4 GB box needs it);
 #   2. starts the system Postgres 16 and keeps it on at boot;
-#   3. creates the databases orggrid_prod and orggrid_staging, each with its own login and a random password;
-#   4. creates /var/www/orgGrid (production, branch main), /var/www/orgGrid-staging (staging) and
-#      /var/www/orggrid-releases, owned by the app user;
+#   3. creates the databases planhr_prod and planhr_staging, each with its own login and a random password;
+#   4. creates /var/www/planhr (production, branch main), /var/www/planhr-staging (staging) and
+#      /var/www/planhr-releases, owned by the app user;
 #   5. writes each folder's .env.local (mode 600): its database address, a fresh BETTER_AUTH_SECRET, its public
 #      address and the admin email. The passwords go straight into those files and are never printed;
 #   6. adds the two https sites through /usr/local/sbin/certify-subdomains.sh (nginx + Let's Encrypt):
-#      orggrid.squaremaxtech.com -> 3020 and orggrid-staging.squaremaxtech.com -> 3021. Each name needs its own
+#      planhr.squaremaxtech.com -> 3020 and planhr-staging.squaremaxtech.com -> 3021. Each name needs its own
 #      A record pointing at this server in Hostinger's DNS for squaremaxtech.com: the *.squaremaxtech.com
 #      wildcard points at another server.
 #
@@ -56,7 +56,7 @@ password() { openssl rand -hex 24; }
 secret() { openssl rand -base64 32 | tr -d '\n'; }
 
 # 3–5. One database, folder and .env.local per environment.
-install -d -o "$user" -g "$group" -m 755 /var/www/orggrid-releases
+install -d -o "$user" -g "$group" -m 755 /var/www/planhr-releases
 setup_environment() {
   local environment=$1 folder=$2 database=$3 origin=$4 env_file pass
   env_file=$folder/.env.local
@@ -86,8 +86,8 @@ setup_environment() {
   (
     umask 077
     cat > "$env_file" <<ENV
-# orgGrid $environment. Written by scripts/deploy/server-setup.sh; the app reads it on every start.
-# A change here takes effect after: pm2 reload ${database/orggrid_prod/orggrid} (or the next deploy).
+# PlanHR $environment. Written by scripts/deploy/server-setup.sh; the app reads it on every start.
+# A change here takes effect after: pm2 reload ${database/planhr_prod/planhr} (or the next deploy).
 DATABASE_URL=postgres://$database:$pass@127.0.0.1:5432/$database
 
 BETTER_AUTH_SECRET=$(secret)
@@ -106,21 +106,21 @@ ADMIN_EMAILS=$admin_email
 # EMAIL_PASS=""
 # SMTP_HOST=smtp.hostinger.com
 # SMTP_PORT=465
-# EMAIL_FROM="orgGrid <info@squaremaxtech.com>"
+# EMAIL_FROM="PlanHR <info@squaremaxtech.com>"
 ENV
   )
   chown "$user:$group" "$env_file"
   chmod 600 "$env_file"
   say "$environment: wrote $env_file."
 }
-setup_environment production /var/www/orgGrid orggrid_prod https://orggrid.squaremaxtech.com
-setup_environment staging /var/www/orgGrid-staging orggrid_staging https://orggrid-staging.squaremaxtech.com
+setup_environment production /var/www/planhr planhr_prod https://planhr.squaremaxtech.com
+setup_environment staging /var/www/planhr-staging planhr_staging https://planhr-staging.squaremaxtech.com
 # The staging .env.local's reload hint names its own app.
-sed -i 's/pm2 reload orggrid_staging/pm2 reload orggrid-staging/' /var/www/orgGrid-staging/.env.local
+sed -i 's/pm2 reload planhr_staging/pm2 reload planhr-staging/' /var/www/planhr-staging/.env.local
 
 # 6. https sites.
 certify=/usr/local/sbin/certify-subdomains.sh
-for site in "orggrid.squaremaxtech.com 3020" "orggrid-staging.squaremaxtech.com 3021"; do
+for site in "planhr.squaremaxtech.com 3020" "planhr-staging.squaremaxtech.com 3021"; do
   read -r domain port <<< "$site"
   if grep -q "BEGIN certify: $domain " /etc/nginx/sites-enabled/lt-apps.conf 2>/dev/null; then
     say "Site $domain: already set up."

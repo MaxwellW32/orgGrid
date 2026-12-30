@@ -81,9 +81,12 @@ export function PlanWeek({ rows, canOpen, limit, moreHref }: { rows: PlanRow[]; 
               <ul className="col-span-2 min-w-0 space-y-1 xl:col-span-1">
                 {cell.tasks.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-baseline justify-between gap-x-4">
-                    <LinkIf ok={canOpen(t.projectId)} href={`/tasks/${t.id}`} className="font-semibold hover:text-brand hover:underline">
-                      {t.title}
-                    </LinkIf>
+                    <span className="min-w-0">
+                      <LinkIf ok={canOpen(t.projectId)} href={`/tasks/${t.id}`} className="font-semibold hover:text-brand hover:underline">
+                        {t.title}
+                      </LinkIf>
+                      {t.parentTitle ? <span className="block text-sm text-muted">Part of {t.parentTitle}</span> : null}
+                    </span>
                     <span className="text-sm text-muted">{taskNote(t)}</span>
                   </li>
                 ))}
