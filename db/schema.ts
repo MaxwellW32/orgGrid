@@ -67,6 +67,9 @@ export const users = pgTable(
     reportsToId: text("reports_to_id"),
     /** A person who left keeps their history but can no longer sign in or be booked. */
     active: boolean("active").notNull().default(true),
+    /** When an admin last emailed them an invite, and when they first signed in (lib/invite.ts, lib/auth.ts). */
+    invitedAt: tstz("invited_at"),
+    joinedAt: tstz("joined_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

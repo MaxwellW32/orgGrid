@@ -3,13 +3,14 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, rateLimit, sessions, users, verifications } from "@/db/schema";
 import { APP_NAME } from "@/lib/constants";
 import { log } from "@/lib/log";
 import { sendMail } from "@/lib/mail";
 import { magicLinkEmail } from "@/lib/mail/templates";
+import { isTestEmail } from "@/lib/test-mode";
 
 // Better Auth: database sessions in our own tables, Google plus an email sign-in link. Only people an admin
 // added can sign in (the client: the admin "gives out logins"), and only while active. ADMIN_EMAILS may sign in on an
@@ -55,7 +56,9 @@ export const auth = betterAuth({
       active: { type: "boolean", required: false, input: false },
     },
   },
-  account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
+  // Someone an admin added may use Google and the email link, whichever they press first. Google is only linked when it says
+  // the address is verified (so it is not in trustedProviders), and our own row has to be too: createPerson sets that.
+  account: { accountLinking: { enabled: true } },
   session: { expiresIn: 30 * DAY, updateAge: DAY },
   socialProviders: googleEnabled
     ? { google: { clientId: googleClientId!, clientSecret: googleClientSecret!, prompt: "select_account" } }
@@ -65,7 +68,9 @@ export const auth = betterAuth({
     magicLink({
       expiresIn: 60 * 60,
       async sendMagicLink({ email, url }) {
-        await sendMail(magicLinkEmail({ to: email, url }));
+        const sent = await sendMail(magicLinkEmail({ to: email, url }));
+        // Never "check your email" for one that can't come.
+        if (!sent && !isTestEmail(email)) throw new APIError("SERVICE_UNAVAILABLE", { message: `Email links aren't set up here yet.${googleEnabled ? " Use Google instead." : " Ask an admin."}` });
       },
     }),
     nextCookies(),
@@ -101,6 +106,9 @@ export const auth = betterAuth({
           const [row] = await db.select({ active: users.active }).from(users).where(eq(users.id, session.userId));
           if (!row?.active) return false;
           return { data: session };
+        },
+        async after(session) {
+          await db.update(users).set({ joinedAt: new Date() }).where(and(eq(users.id, session.userId), isNull(users.joinedAt)));
         },
       },
     },
