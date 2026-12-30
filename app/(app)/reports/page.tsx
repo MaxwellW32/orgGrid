@@ -104,7 +104,7 @@ async function People({ range: key }: { range?: string }) {
         )}
       </Section>
       {rows.length < people.length ? (
-        <p className="text-xs text-muted">
+        <p className="card px-4 py-3 text-xs text-muted">
           {people.length - rows.length} people with nothing finished in this period and nothing open aren&apos;t listed.
         </p>
       ) : null}
@@ -152,7 +152,7 @@ async function Projects({ viewer }: { viewer: Viewer }) {
       <Section title="Projects by client" actions={<WorkLegend />}>
         <ClientHealthList rows={rows} canOpen={canOpen} />
       </Section>
-      <p className="text-xs text-muted">Off track: a deliverable is late, a task is blocked, or the end date has passed. Needs attention: a task is late, or there is no manager, team or plan yet.</p>
+      <p className="card px-4 py-3 text-xs text-muted">Off track: a deliverable is late, a task is blocked, or the end date has passed. Needs attention: a task is late, or there is no manager, team or plan yet.</p>
     </>
   );
 }

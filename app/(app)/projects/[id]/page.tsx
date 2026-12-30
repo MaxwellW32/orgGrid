@@ -64,7 +64,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <>
       <PageHeader
         crumbs={[
-          { href: "/organizations", label: "Clients and projects" },
+          { href: "/projects", label: "Projects" },
           { href: `/organizations/${project.organizationId}`, label: project.organizationName },
         ]}
         kind="Project"

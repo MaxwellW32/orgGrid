@@ -8,7 +8,6 @@ import type { NavGroup } from "@/lib/permissions";
 
 /** Which menu item a page belongs to when its address doesn't say so. */
 const HOME_OF: [string, string][] = [
-  ["/projects/", "/organizations"],
   ["/tasks/", "/my-tasks"],
 ];
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Empty, Kind, LinkIf, PageHeader, Views } from "@/components/ui";
 import { COMPANY_NAME } from "@/lib/constants";
@@ -51,13 +52,16 @@ async function ByClient({ viewer }: { viewer: Viewer }) {
     <div className="space-y-6">
       {orgs.map(([orgId, orgName]) => (
         <section key={orgId} className="card overflow-hidden">
-          <div className="border-b border-line bg-brand-soft px-4 py-3">
-            <Kind>Client</Kind>
-            <h2 className="h2">
-              <Link href={`/organizations/${orgId}`} className="hover:text-brand hover:underline">
-                {orgName}
-              </Link>
-            </h2>
+          <div className="flex items-center gap-4 border-b border-line px-4 py-3">
+            <Image src="/bluepeak-symbol.svg" alt="" width={28} height={28} unoptimized className="shrink-0" />
+            <div className="min-w-0">
+              <Kind>Client</Kind>
+              <h2 className="h2">
+                <Link href={`/organizations/${orgId}`} className="hover:text-brand hover:underline">
+                  {orgName}
+                </Link>
+              </h2>
+            </div>
           </div>
           <div className="divide-y divide-line">
             {projects
@@ -68,7 +72,7 @@ async function ByClient({ viewer }: { viewer: Viewer }) {
                   <div key={p.id} className="grid gap-x-8 gap-y-3 p-4 md:grid-cols-[1fr_12rem_2fr]">
                     <div>
                       <Kind>Project</Kind>
-                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`}>
+                      <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
                         {p.name}
                       </LinkIf>
                     </div>
@@ -145,7 +149,7 @@ async function ReportingLines() {
         .filter((p) => byBoss.has(p.id))
         .map((top) => (
           <section key={top.id} className="card overflow-hidden">
-            <div className="border-b border-line bg-brand-soft px-4 py-3">{name(top)}</div>
+            <div className="border-b border-line px-4 py-3">{name(top)}</div>
             <ul className="grid gap-x-8 gap-y-6 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {byBoss.get(top.id)!.map((p) => (
                 <li key={p.id}>
