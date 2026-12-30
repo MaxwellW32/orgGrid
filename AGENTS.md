@@ -70,6 +70,9 @@ projects and tasks, their own skills and record).
   (`components/deliverable-list.tsx`): names in bold, delivered ones folded, a task's status changed right in the row.
 - On screen a client is a "client", never an "organization". Link to a project or task only where the viewer may open it:
   `openableProjects(viewer)` with `LinkIf`.
+- **Getting back**: `PageHeader` puts an arrow at the top that goes to wherever the person came from (`lib/back.ts`,
+  `components/back-button.tsx`, from the tab's own history), or `up`/the last crumb when there is nowhere to go back to. A page opened from the
+  menu has none (`MenuLink`). A new page needs its name in `lib/back.ts`. Links open things; only the pickers set what is picked.
 - The walkthrough is `lib/tour.ts` (the words, one step per menu item) and `components/tour.tsx`, at the top right of Home.
   It opens by itself only when signing in lands on Home, once per sign-in (`signInKey`, localStorage), until the person
   finishes it. `scripts/test-browser.mjs` turns it off unless `--tour` is given.

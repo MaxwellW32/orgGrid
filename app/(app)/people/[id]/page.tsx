@@ -42,7 +42,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        back={{ href: "/people", label: "Back to people" }}
+        up={{ href: "/people", label: "People" }}
         title={person.name}
         subtitle={`${person.title ?? ROLE_LABEL[person.role]}${person.active ? "" : " · no longer here"}`}
         actions={

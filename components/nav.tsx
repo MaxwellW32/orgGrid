@@ -1,14 +1,15 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { MenuLink } from "@/components/back-button";
 import type { NavGroup } from "@/lib/permissions";
 
-/** Which menu item a page belongs to when its address doesn't say so. */
-const HOME_OF: [string, string][] = [
-  ["/tasks/", "/my-tasks"],
+/** Which menu item a page belongs to when its address doesn't say so: the first of these the person has. */
+const HOME_OF: [string, string[]][] = [
+  ["/tasks/", ["/my-tasks", "/projects"]],
+  ["/organizations", ["/organizations", "/projects"]],
 ];
 
 /** The side menu; on a phone, a bar with the logo and a Menu button that opens it. */
@@ -17,7 +18,8 @@ export function Nav({ groups, brand, pickers, footer }: { groups: NavGroup[]; br
   // Open for the page it was opened on: going anywhere closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
-  const home = HOME_OF.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? pathname;
+  const menu = groups.flatMap((group) => group.items.map((item) => item.href));
+  const home = HOME_OF.find(([prefix]) => pathname.startsWith(prefix))?.[1].find((href) => menu.includes(href)) ?? pathname;
   return (
     <aside className="sticky top-0 z-30 border-b border-line bg-surface lg:h-screen lg:border-r lg:border-b-0">
       <div className={`flex flex-col lg:h-full ${open ? "max-h-dvh" : ""}`}>
@@ -37,7 +39,7 @@ export function Nav({ groups, brand, pickers, footer }: { groups: NavGroup[]; br
                 {group.items.map((item) => {
                   const active = home === item.href || home.startsWith(`${item.href}/`);
                   return (
-                    <Link
+                    <MenuLink
                       key={item.href}
                       href={item.href}
                       data-tour={item.href}
@@ -45,7 +47,7 @@ export function Nav({ groups, brand, pickers, footer }: { groups: NavGroup[]; br
                       className={`flex items-center rounded-md px-3 py-1.5 font-semibold pointer-coarse:min-h-11 ${active ? "bg-brand text-white" : "text-ink hover:bg-brand-soft"}`}
                     >
                       {item.label}
-                    </Link>
+                    </MenuLink>
                   );
                 })}
               </div>
