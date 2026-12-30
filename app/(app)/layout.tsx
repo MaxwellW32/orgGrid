@@ -2,16 +2,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { Nav } from "@/components/nav";
 import { SignOutButton } from "@/components/sign-out-button";
-import { Tour } from "@/components/tour";
+import { TourOffer } from "@/components/tour";
 import { APP_NAME, ROLE_LABEL } from "@/lib/constants";
 import { navGroups } from "@/lib/permissions";
-import { tourFor } from "@/lib/tour";
-import { requireViewer } from "@/lib/viewer";
+import { requireViewer, signInKey } from "@/lib/viewer";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await requireViewer();
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+      <div className="peak-backdrop" aria-hidden />
+      <TourOffer userId={viewer.userId} signIn={await signInKey()} />
       <Nav
         groups={navGroups(viewer)}
         brand={
@@ -26,10 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {viewer.name}
             </Link>
             <div className="mb-3 text-xs text-muted">{ROLE_LABEL[viewer.role]}</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SignOutButton />
-              <Tour key={viewer.userId} userId={viewer.userId} steps={tourFor(viewer)} />
-            </div>
+            <SignOutButton />
           </div>
         }
       />

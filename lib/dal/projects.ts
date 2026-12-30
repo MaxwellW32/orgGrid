@@ -91,6 +91,12 @@ export async function allProjectsForChart(): Promise<ProjectRow[]> {
   return baseProjects().where(ne(projects.status, "closed")).orderBy(asc(organizations.name), asc(projects.name));
 }
 
+/** The Projects page: every running project by name (as on the org chart), and the completed ones the viewer may open. */
+export async function listProjects(viewer: Viewer): Promise<ProjectRow[]> {
+  const [running, mine] = await Promise.all([allProjectsForChart(), visibleProjects(viewer, { includeClosed: true })]);
+  return [...new Map([...running, ...mine].map((p) => [p.id, p])).values()];
+}
+
 export type TeamMember = { assignmentId: string; userId: string; name: string; title: string | null; startDate: string; endDate: string | null; current: boolean };
 
 /** Who is booked on the project, current and upcoming first, then past. */

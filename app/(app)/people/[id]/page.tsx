@@ -42,7 +42,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        crumbs={[{ href: "/people", label: "People" }]}
+        back={{ href: "/people", label: "Back to people" }}
         title={person.name}
         subtitle={`${person.title ?? ROLE_LABEL[person.role]}${person.active ? "" : " · no longer here"}`}
         actions={
@@ -109,7 +109,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     .map((b) => (
                       <li key={`${b.projectId}-${b.start}`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3">
                         <div>
-                          <LinkIf ok={canOpen(b.projectId)} href={`/projects/${b.projectId}`}>
+                          <LinkIf ok={canOpen(b.projectId)} href={`/projects/${b.projectId}`} className="link-project">
                             {b.projectName}
                           </LinkIf>
                           <div className="text-sm text-muted">{b.organizationName}</div>

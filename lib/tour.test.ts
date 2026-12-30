@@ -26,4 +26,14 @@ describe("menu", () => {
   it("has My tasks only for people who can be given tasks", () => {
     for (const role of ROLES) expect(navFor(viewer(role)).some((i) => i.href === "/my-tasks")).toBe(role === "staff" || role === "manager");
   });
+
+  it("gives HR and admins requests on Home and one weekly schedule", () => {
+    for (const role of ["hr", "admin"] as const) {
+      const menu = navFor(viewer(role));
+      const hrefs = menu.map((item) => item.href);
+      expect(hrefs).toContain("/home");
+      expect(menu.filter((item) => item.label === "Weekly schedule").map((item) => item.href)).toEqual(["/plan"]);
+      expect(hrefs).not.toContain("/requests");
+    }
+  });
 });

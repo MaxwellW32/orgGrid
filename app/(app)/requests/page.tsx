@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Requests" };
 export default async function RequestsPage() {
   const viewer = await requireViewer();
   if (viewer.role === "staff") redirect("/home");
+  if (canStaff(viewer)) redirect("/home");
   const [pending, decided, canOpen] = await Promise.all([listRequests(viewer, ["pending"]), listRequests(viewer, ["approved", "declined", "withdrawn"]), openableProjects(viewer)]);
   const books = canStaff(viewer);
   return (

@@ -11,7 +11,7 @@ export const SKILL_LEVEL_LABEL: Record<SkillLevel, string> = { beginner: "Beginn
 
 export const PROJECT_STATUSES = ["planned", "active", "closed"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
-export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = { planned: "Planned", active: "Active", closed: "Closed" };
+export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = { planned: "Planned", active: "In progress", closed: "Completed" };
 
 export const REQUEST_STATUSES = ["pending", "approved", "declined", "withdrawn"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
