@@ -25,7 +25,7 @@ Trackwise, its reference project.
   (this browser only). Kept in a cookie with the person's id in it; a page reads it with `getScope(viewer)` (`lib/dal/scope.ts`)
   and narrows with `inScope` or, in a query, `scopeWhere`. A new page about projects should follow it too. HR and admins pick from every client, managers
   from their own, staff have no pickers (`canPickScope`) and keep "Clients" in the menu.
-- **Clients** (`/organizations`, "View all clients" in the client picker) lists each client with its project names; **Projects** (`/projects`) is
+- **Clients** (`/organizations`, "View all clients" in the client picker) shows each client as a tile of the same height with a few of its projects; **Projects** (`/projects`) is
   the table of the picked client's projects, or all of them, with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
 - **Planning with AI** (`/projects/[id]/setup`): statement of work → deliverables → team → tasks, one step at a time, for
   whoever may plan the project. AI only suggests; a person edits, adds or skips each one, and what is left waits in
@@ -53,6 +53,9 @@ Trackwise, its reference project.
 Roles (`lib/permissions.ts`, pure and unit-tested): **admin** (everything, users, skills catalogue, audit),
 **hr** (clients, projects, SOWs, staffing), **manager** (their own projects: plan, request people), **staff** (their
 projects and tasks, their own skills and record).
+
+- **Lists that only grow** (a client's projects, decided requests) show a few and fold or link the rest: `cutOff` (`lib/lists.ts`) with `More` (`components/ui.tsx`).
+  Finished projects are folded under the running ones. The pickers hold names and counts only, never how a project is going.
 
 ## The look
 
