@@ -1,10 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { AiProvider } from "@/components/ai";
 import { MenuLink } from "@/components/back-button";
 import { Nav } from "@/components/nav";
 import { ScopePicker } from "@/components/scope-picker";
 import { SignOutButton } from "@/components/sign-out-button";
 import { TourOffer } from "@/components/tour";
+import { aiOn } from "@/lib/ai/engine";
 import { APP_NAME, ROLE_LABEL } from "@/lib/constants";
 import { getScope, pickerChoices } from "@/lib/dal/scope";
 import { canPickScope, navGroups } from "@/lib/permissions";
@@ -37,7 +39,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         }
       />
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-6 lg:px-8 lg:py-8">
+        <AiProvider on={aiOn()}>{children}</AiProvider>
+      </main>
     </div>
   );
 }

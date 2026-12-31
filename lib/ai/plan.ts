@@ -234,10 +234,10 @@ export function toTasks(answer: z.infer<typeof tasksAnswer>, people: Refs, range
 
 // --- One task → its subtasks, for whoever is doing it ------------------------------------------------------------------
 
-export const subtaskDraft = z.object({ key: text(64), title: text(LIMITS.title), dueDate });
+export const subtaskDraft = z.object({ key: text(64), title: text(LIMITS.title), description: text(LIMITS.text).default(""), dueDate });
 export type SubtaskDraft = z.infer<typeof subtaskDraft>;
 
-export const subtasksAnswer = z.object({ subtasks: z.array(z.object({ title: z.string().describe("Starts with a verb, a few words"), dueDate: z.string().nullable() })) });
+export const subtasksAnswer = z.object({ subtasks: z.array(z.object({ title: z.string().describe("Starts with a verb, a few words"), description: z.string().describe("What to do and what done looks like, in one sentence"), dueDate: z.string().nullable() })) });
 
 export function subtasksQuestion(o: { project: ProjectFacts; deliverable: string; task: { title: string; description: string | null; due: Day | null }; have: string[] }) {
   return {
@@ -253,5 +253,27 @@ export function toSubtasks(answer: z.infer<typeof subtasksAnswer>, range: Range,
   return answer.subtasks
     .filter((s) => s.title.trim() && !have.some((h) => sameTitle(h, s.title)))
     .slice(0, 10)
-    .map((s) => ({ key: newKey(), title: cut(s.title, LIMITS.title), dueDate: dayWithin(s.dueDate, range) }));
+    .map((s) => ({ key: newKey(), title: cut(s.title, LIMITS.title), description: cut(s.description, 2000), dueDate: dayWithin(s.dueDate, range) }));
 }
+
+// --- One task → its description, while someone is writing it --------------------------------------------------------------
+
+export const descriptionAnswer = z.object({ description: z.string() });
+
+export function descriptionQuestion(o: { project: ProjectFacts; deliverable: { title: string; description: string | null }; parent: { title: string; description: string | null } | null; title: string; notes: string; others: string[]; sow: string }) {
+  const notes = o.notes.trim();
+  return {
+    system: `${RULES}
+
+Write the description of one ${o.parent ? "subtask" : "task"}, for the person who will do it.
+- First what to do, in one to three sentences. Then a new line that starts "Done when" and says, in one sentence, how anyone can tell it is finished.
+- At most 70 words. Plain text: no headings, no bullets, no bold. Don't repeat the name, and don't mention dates or who does it: the form has those.
+- Stay inside this ${o.parent ? "subtask" : "task"}. The others listed are somebody else's work.
+- If there are notes, they are the writer's own: keep every fact in them, fix the wording, and add only what is missing.
+- Where the material says little, stay general rather than inventing details.`,
+    prompt: `${projectLine(o.project)}\n\nDeliverable: ${o.deliverable.title}${o.deliverable.description ? `\n${o.deliverable.description}` : ""}${o.parent ? `\n\nPart of the task: ${o.parent.title}${o.parent.description ? `\n${o.parent.description}` : ""}` : ""}\n\nOthers next to it:\n${o.others.map((t) => `- ${t}`).join("\n") || "(none)"}\n\n<statement_of_work>\n${o.sow || "(not uploaded)"}\n</statement_of_work>\n\n<name>${o.title}</name>\n<notes>\n${notes || "(none)"}\n</notes>`,
+    schema: descriptionAnswer,
+  };
+}
+
+export const toDescription = (answer: z.infer<typeof descriptionAnswer>) => ({ description: cut(answer.description, 2000) });

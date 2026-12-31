@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { aiEngine } from "@/lib/ai/engine";
-import { dayWithin, deliverablesAnswer, deliverablesDraft, findQuote, projectAnswer, refs, subtasksAnswer, tasksAnswer, teamAnswer, toDeliverables, toProject, toTasks, toTeam } from "@/lib/ai/plan";
+import { dayWithin, deliverablesAnswer, deliverablesDraft, descriptionAnswer, descriptionQuestion, findQuote, projectAnswer, refs, subtasksAnswer, tasksAnswer, teamAnswer, toDeliverables, toProject, toTasks, toTeam } from "@/lib/ai/plan";
 
 const range = { start: "2027-01-11", end: "2027-04-30" };
 const people = refs([{ id: "u-tommy", name: "Tommy Grant", facts: "Manager." }, { id: "u-john", name: "John Brown", facts: "Python." }]);
@@ -60,8 +60,18 @@ describe("finding a quote in the statement of work", () => {
   });
 });
 
+it("writing a description sends the notes, and says when it is for a subtask", () => {
+  const base = { project: { name: "Portal", client: "Telmid", start: "2027-01-11", end: null, today: "2027-01-12" }, deliverable: { title: "Login", description: null }, title: "Reset email", notes: " link lasts 1 hour ", others: [], sow: "" };
+  const task = descriptionQuestion({ ...base, parent: null });
+  expect(task.prompt).toContain("<notes>\nlink lasts 1 hour\n</notes>");
+  expect(task.system).toContain("description of one task,");
+  const sub = descriptionQuestion({ ...base, parent: { title: "Back end", description: null } });
+  expect(sub.system).toContain("description of one subtask,");
+  expect(sub.prompt).toContain("Part of the task: Back end");
+});
+
 it("every answer's shape is closed, as the API asks", () => {
-  for (const schema of [projectAnswer, deliverablesAnswer, teamAnswer, tasksAnswer, subtasksAnswer]) {
+  for (const schema of [projectAnswer, deliverablesAnswer, teamAnswer, tasksAnswer, subtasksAnswer, descriptionAnswer]) {
     expect(z.toJSONSchema(schema)).toMatchObject({ type: "object", additionalProperties: false });
   }
 });

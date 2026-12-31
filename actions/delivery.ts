@@ -108,7 +108,7 @@ const taskFields = {
 };
 
 export async function createTask(form: FormData): Promise<ActionResult> {
-  return formAction("createTask", z.object({ deliverableId: id, ...taskFields }), form, async ({ deliverableId, ...data }) => {
+  return formAction("createTask", z.object({ deliverableId: id, ...taskFields, description: requiredText(LIMITS.text, "The description") }), form, async ({ deliverableId, ...data }) => {
     const viewer = await requireViewer();
     const [deliverable] = await db.select().from(deliverables).where(eq(deliverables.id, deliverableId));
     if (!deliverable) throw new GuardError("not_found");
@@ -128,7 +128,7 @@ export async function createTask(form: FormData): Promise<ActionResult> {
 
 /** Split a task up. Planners give a subtask to anyone on the project; the person doing the task only to themselves. */
 export async function createSubtask(form: FormData): Promise<ActionResult> {
-  const schema = z.object({ parentTaskId: id, title: requiredText(LIMITS.title, "The subtask"), assigneeId: optionalId, dueDate: optionalDay });
+  const schema = z.object({ parentTaskId: id, title: requiredText(LIMITS.title, "The subtask"), description: optionalText(), assigneeId: optionalId, dueDate: optionalDay });
   return formAction("createSubtask", schema, form, async ({ parentTaskId, ...fields }) => {
     const viewer = await requireViewer();
     const { task: parent, project, access } = await loadTaskFor(viewer, parentTaskId);
@@ -176,6 +176,7 @@ export async function updateTask(form: FormData): Promise<ActionResult> {
     const viewer = await requireViewer();
     const { task: before, project, access } = await loadTaskFor(viewer, taskId);
     if (!canPlanProject(viewer, access)) throw new GuardError("forbidden");
+    if (!before.parentTaskId && before.description && !data.description) throw new GuardError("conflict", "The description is required.");
     const why = dueChangeReason(before.dueDate, data.dueDate, reason);
     await db.transaction(async (tx) => {
       await assertOnProject(tx, project.id, project.managerId, data.assigneeId);

@@ -24,7 +24,7 @@ export function SuggestSubtasks({ taskId }: { taskId: string }) {
 
   const accept = () =>
     add(async () => {
-      const result = await attempt(addSubtasks({ taskId, items: chosen.map(({ key, title, dueDate }) => ({ key, title, dueDate })) }));
+      const result = await attempt(addSubtasks({ taskId, items: chosen.map(({ key, title, description, dueDate }) => ({ key, title, description, dueDate })) }));
       if (!result.ok) return void toast.error(result.error);
       if (result.message) toast.success(result.message);
       setItems([]);
@@ -49,6 +49,7 @@ export function SuggestSubtasks({ taskId }: { taskId: string }) {
                 <input type="checkbox" className="size-5 shrink-0 accent-brand" checked={item.on} aria-label={`Add ${item.title}`} onChange={(e) => edit(item.key, { on: e.target.checked })} />
                 <input className="input min-w-0 flex-1 basis-56" aria-label="Subtask" value={item.title} maxLength={LIMITS.title} onChange={(e) => edit(item.key, { title: e.target.value })} />
                 <input className="input w-40" type="date" aria-label={`Due date of ${item.title}`} value={item.dueDate} onChange={(e) => edit(item.key, { dueDate: e.target.value })} />
+                <textarea className="input field-sizing-content basis-full text-sm" rows={1} aria-label={`Description of ${item.title}`} placeholder="Description" value={item.description} maxLength={LIMITS.text} onChange={(e) => edit(item.key, { description: e.target.value })} />
               </li>
             ))}
           </ul>

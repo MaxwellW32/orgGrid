@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { toast } from "sonner";
 import type { ActionResult } from "@/lib/action-result";
@@ -17,6 +17,14 @@ export async function attempt<T>(save: Promise<ActionResult<T>>): Promise<Action
     return { ok: false, error: "That wasn't saved. Check your connection and try again." };
   }
 }
+
+const On = createContext(false);
+
+/** Whether AI is on here, for forms used all over the app. Set once, by the app's layout. */
+export function AiProvider({ on, children }: { on: boolean; children: ReactNode }) {
+  return <On value={on}>{children}</On>;
+}
+export const useAiOn = () => useContext(On);
 
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
 

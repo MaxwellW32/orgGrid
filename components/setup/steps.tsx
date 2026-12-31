@@ -153,7 +153,7 @@ export async function TasksStep({ project, ai, team, deliverables }: Shared & { 
         dueDate: d.dueDate,
         ownerId: d.ownerId,
         ownerName: d.ownerName,
-        tasks: d.tasks.map((t) => ({ id: t.id, title: t.title, assigneeName: t.assigneeName, dueDate: t.dueDate })),
+        tasks: d.tasks.map((t) => ({ id: t.id, title: t.title, description: t.description, assigneeName: t.assigneeName, dueDate: t.dueDate })),
         draft: ai ? (drafts.get(d.id) ?? null) : null,
       }))}
     />

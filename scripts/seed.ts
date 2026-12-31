@@ -181,6 +181,22 @@ async function main() {
       ["Wireframes", "Build", "QA sign-off"],
       ["Spike", "Implementation", "Documentation"],
     ];
+    const about: Record<string, string> = {
+      "Back end": "Build the server side: save and load the data, check who may see it, and return clear errors. Done when the front end can use every part of it.",
+      "Front end": "Build the screens from the approved designs and connect them to the back end. Done when it works on a phone and on a computer.",
+      Tests: "Test the main paths and what happens when something goes wrong. Done when every test passes and the bugs found are fixed.",
+      "API design": "Agree what each request takes and returns, and write it down with examples. Done when the front end and back end both sign it off.",
+      "Data model": "Decide which records we keep and how they connect, then set up the tables. Done when the client's sample data loads without errors.",
+      Integration: "Connect our side to the client's system and handle it being slow or offline. Done when real test data goes both ways.",
+      Wireframes: "Sketch each screen and how people move between them, then go through them with the client. Done when the client approves them.",
+      Build: "Build the approved screens and what sits behind them. Done when everything in the wireframes works on the test site.",
+      "QA sign-off": "Go through the client's checklist on the test site and log what fails. Done when nothing serious is open and the client signs off.",
+      Spike: "Try the two likely ways of doing this in a small test and compare them. Done when we have picked one and written down why.",
+      Implementation: "Build it the way the spike recommended, behind the client's sign-in. Done when it is on the test site and reviewed.",
+      Documentation: "Write a short guide for the client's staff, with screenshots. Done when someone new can follow it without help.",
+      "First version": "A simple version that works from start to finish, ready for someone else to look at.",
+      "Review and fixes": "Have a teammate go through it, then fix what they find.",
+    };
     const deliverableNames = ["Authentication and user accounts", "Data migration", "Reporting dashboard", "Payments integration", "Admin console", "Notifications", "Performance and security review", "User acceptance testing", "Go-live and handover"];
 
     for (const [orgName, name, manager, startWeek, endWeek, size] of plan) {
@@ -249,6 +265,7 @@ async function main() {
               projectId: project.id,
               deliverableId: deliverable.id,
               title: part,
+              description: about[part],
               assigneeId: assignee.id,
               dueDate: taskDue,
               status,
@@ -272,6 +289,7 @@ async function main() {
               deliverableId: deliverable.id,
               parentTaskId: task.id,
               title: piece,
+              description: about[piece],
               assigneeId: n === 0 ? assignee.id : team[(d + 1) % team.length]!.id,
               dueDate: pieceDue,
               status: pieceStatus,

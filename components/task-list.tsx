@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StatusButton } from "@/components/task-forms";
+import { StatusMenu } from "@/components/status-menu";
 import { Due, Empty, LinkIf, TaskStatusBadge } from "@/components/ui";
 import type { Day } from "@/lib/dates";
 import { nestSubtasks } from "@/lib/delivery";
@@ -62,11 +62,12 @@ export function TaskItem({ task, rails, today, canOpen = () => true, canMove = (
       rails={rails}
       person={showPerson ? (task.assigneeName ?? "Nobody yet") : null}
       due={<Due date={task.dueDate} closed={done} today={today} />}
-      status={canMove(task) ? <StatusButton key={task.status} taskId={task.id} status={task.status} title={task.title} badge={<TaskStatusBadge status={task.status} />} /> : <TaskStatusBadge status={task.status} />}
+      status={canMove(task) ? <StatusMenu taskId={task.id} status={task.status} title={task.title} openSubtasks={task.subtaskCount - task.subtasksDone} /> : <TaskStatusBadge status={task.status} />}
     >
       <LinkIf ok={canOpen(task)} href={`/tasks/${task.id}`} className={`inline-block break-words hover:text-brand hover:underline pointer-coarse:py-1 ${done ? "text-muted" : ""}`}>
         {task.title}
       </LinkIf>
+      {task.description && !done ? <p className="line-clamp-2 text-muted">{task.description}</p> : null}
       {note ? <div className="text-muted">{note(task)}</div> : null}
       {task.status === "blocked" && task.blockedReason ? <div className="text-danger">{task.blockedReason}</div> : null}
     </WorkRow>
