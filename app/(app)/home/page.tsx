@@ -49,7 +49,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       />
       {viewer.role === "manager" ? <ManagerHome viewer={viewer} week={week} scope={scope} /> : null}
       {viewer.role === "staff" ? <StaffHome viewer={viewer} /> : null}
-      {viewer.role === "hr" || viewer.role === "admin" ? <StaffingHome viewer={viewer} scope={scope} /> : null}
+      {viewer.role === "hr" || viewer.role === "admin" ? (
+        <div className="admin-home">
+          <StaffingHome viewer={viewer} scope={scope} />
+        </div>
+      ) : null}
     </>
   );
 }
