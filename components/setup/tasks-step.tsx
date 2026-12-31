@@ -13,7 +13,7 @@ import { LIMITS } from "@/lib/constants";
 import { formatDay } from "@/lib/dates";
 
 type Option = { id: string; name: string };
-export type PlannedDeliverable = { id: string; title: string; dueDate: string | null; ownerId: string | null; ownerName: string | null; tasks: { id: string; title: string; assigneeName: string | null; dueDate: string | null }[]; draft: TasksDraft | null };
+export type PlannedDeliverable = { id: string; title: string; dueDate: string | null; ownerId: string | null; ownerName: string | null; tasks: { id: string; title: string; description: string | null; assigneeName: string | null; dueDate: string | null }[]; draft: TasksDraft | null };
 
 const NONE: TasksDraft = { ownerId: "", ownerReason: "", items: [] };
 /** How many deliverables are worked out at the same time when all are asked for. */
@@ -122,6 +122,7 @@ function DeliverableTasks({ projectId, deliverable: d, people, ai, wish, registe
               <span className="text-muted">
                 {t.assigneeName ?? "Nobody yet"} · {t.dueDate ? formatDay(t.dueDate) : "No due date"}
               </span>
+              {t.description ? <p className="line-clamp-2 basis-full text-muted">{t.description}</p> : null}
             </li>
           ))}
         </ul>
@@ -163,7 +164,7 @@ function DeliverableTasks({ projectId, deliverable: d, people, ai, wish, registe
                   <Field label="Due">
                     <input className="input" type="date" value={item.dueDate} onChange={(e) => edit(item.key, { dueDate: e.target.value })} />
                   </Field>
-                  <Field label="Details" wide>
+                  <Field label="Description" wide>
                     <textarea className="input field-sizing-content" rows={2} value={item.description} maxLength={LIMITS.text} onChange={(e) => edit(item.key, { description: e.target.value })} />
                   </Field>
                 </div>

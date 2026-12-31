@@ -5,12 +5,14 @@ import { GuardError } from "@/lib/action-result";
 import { AiError, askAi } from "@/lib/ai/ask";
 import {
   deliverablesQuestion,
+  descriptionQuestion,
   projectQuestion,
   refs,
   subtasksQuestion,
   tasksQuestion,
   teamQuestion,
   toDeliverables,
+  toDescription,
   toProject,
   toSubtasks,
   toTasks,
@@ -20,7 +22,7 @@ import {
 import { capacityCheck } from "@/lib/capacity";
 import { LIMITS, SKILL_LEVEL_LABEL } from "@/lib/constants";
 import { today, type Day } from "@/lib/dates";
-import { deliverablesOf, getTask, subtasksOf } from "@/lib/dal/delivery";
+import { deliverablesOf, getDeliverable, getTask, subtasksOf } from "@/lib/dal/delivery";
 import { runningProjectsHealth } from "@/lib/dal/health";
 import { listPeople, type PersonRow } from "@/lib/dal/people";
 import { currentSowText, draftsOf, pendingRequestsFor, putDraft } from "@/lib/dal/planning";
@@ -41,6 +43,14 @@ const jobs = {
   team: z.object({ projectId: id, ask }),
   tasks: z.object({ deliverableId: id, projectId: id, ask }),
   subtasks: z.object({ taskId: id }),
+  /** For a new task, a new subtask, or one that exists: one of the three ids. */
+  description: z.object({
+    deliverableId: id.optional(),
+    parentTaskId: id.optional(),
+    taskId: id.optional(),
+    title: z.string().trim().min(1, "Name it first, so AI knows what to write about.").max(LIMITS.title, "That name is too long."),
+    notes: z.string().max(LIMITS.text, "That is too long to read at once.").default(""),
+  }),
 };
 export type JobName = keyof typeof jobs;
 export const isJob = (name: unknown): name is JobName => typeof name === "string" && Object.hasOwn(jobs, name);
@@ -62,6 +72,8 @@ export async function runJob(viewer: Viewer, name: JobName, input: unknown) {
       return suggestTasks(viewer, read("tasks"));
     case "subtasks":
       return suggestSubtasks(viewer, read("subtasks"));
+    case "description":
+      return writeDescription(viewer, read("description"));
   }
 }
 
@@ -169,4 +181,31 @@ async function suggestSubtasks(viewer: Viewer, input: { taskId: string }) {
     }),
   });
   return { items: toSubtasks(answer, { start: day, end: task.dueDate ?? project.endDate }, have) };
+}
+
+/** Whoever may save the description may have it written: planners, and for a subtask also whoever is doing the task. */
+async function writeDescription(viewer: Viewer, input: z.infer<typeof jobs.description>) {
+  const task = input.taskId ? await getTask(input.taskId) : null;
+  const parentId = task ? task.parentTaskId : (input.parentTaskId ?? null);
+  const parent = parentId ? await getTask(parentId) : null;
+  const deliverableId = task?.deliverableId ?? parent?.deliverableId ?? input.deliverableId;
+  if (!deliverableId) throw new GuardError("not_found");
+  const deliverable = await getDeliverable(deliverableId);
+  const { project, access } = await loadProject(viewer, deliverable.projectId);
+  if (!(canPlanProject(viewer, access) || (!task && parent && canWorkOnTask(viewer, access, parent)))) throw new GuardError("forbidden");
+  const sow = await currentSowText(project.id);
+  const nextTo = parent ? (deliverable.tasks.find((t) => t.id === parent.id)?.subtasks ?? []) : deliverable.tasks;
+  const answer = await askAi({
+    name: "description",
+    ...descriptionQuestion({
+      project: { name: project.name, client: project.organizationName, start: project.startDate, end: project.endDate, today: today() },
+      deliverable,
+      parent,
+      title: input.title,
+      notes: input.notes,
+      others: nextTo.filter((t) => t.id !== task?.id).map((t) => t.title),
+      sow: sow ?? "",
+    }),
+  });
+  return toDescription(answer);
 }

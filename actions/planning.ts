@@ -56,7 +56,7 @@ export async function addDeliverables(input: unknown): Promise<ActionResult> {
 
 /** A deliverable's owner and tasks. `items` can be empty: only the owner then. */
 export async function addTasks(input: unknown): Promise<ActionResult> {
-  const schema = z.object({ deliverableId: id, ownerId: z.string().max(64), items: z.array(taskDraft.extend({ title })).max(40), rest: tasksDraft });
+  const schema = z.object({ deliverableId: id, ownerId: z.string().max(64), items: z.array(taskDraft.extend({ title, description: requiredText(LIMITS.text, "The description") })).max(40), rest: tasksDraft });
   return run("addTasks", schema, input, async ({ deliverableId, ownerId, items, rest }) => {
     const [deliverable] = await db.select().from(deliverables).where(eq(deliverables.id, deliverableId));
     if (!deliverable) throw new GuardError("not_found");
@@ -96,7 +96,7 @@ export async function addSubtasks(input: unknown): Promise<ActionResult> {
       const [now] = await tx.select({ status: tasks.status }).from(tasks).where(eq(tasks.id, taskId)).for("update");
       if (now?.status === "done") throw new GuardError("conflict", "This task is done. Reopen it before adding a subtask.");
       for (const [i, item] of items.entries()) {
-        const data = { title: item.title, assigneeId, dueDate: item.dueDate || null };
+        const data = { title: item.title, description: orNull(item.description), assigneeId, dueDate: item.dueDate || null };
         const [row] = await tx.insert(tasks).values({ ...data, parentTaskId: taskId, deliverableId: parent.deliverableId, projectId: project.id, position: i + 1, createdById: viewer.userId }).returning({ id: tasks.id });
         await record(tx, { actorId: viewer.userId, entityType: "task", entityId: row.id, projectId: project.id, action: "created", summary: `Added subtask "${data.title}" to "${parent.title}"${SUGGESTED}`, after: { ...data, parentTaskId: taskId } });
       }
