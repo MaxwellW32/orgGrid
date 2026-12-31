@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { StatusMenu } from "@/components/task-forms";
+import { StatusMenu } from "@/components/status-menu";
 import { Due } from "@/components/ui";
 import { TASK_STATUS_LABEL, TASK_STATUSES } from "@/lib/constants";
 import { addDays, dayOf, type Day } from "@/lib/dates";
@@ -28,6 +28,7 @@ export function Board({ tasks, today, showProject = false, canMove }: { tasks: T
                   <Link href={`/tasks/${t.id}`} className="font-semibold hover:text-brand hover:underline">
                     {t.title}
                   </Link>
+                  {t.description ? <p className="mt-0.5 mb-1 line-clamp-2 text-sm">{t.description}</p> : null}
                   {t.parentTitle ? <div className="text-sm text-muted">Part of {t.parentTitle}</div> : null}
                   <div className="text-sm text-muted">{showProject ? `${t.projectName} · ${t.deliverableTitle}` : t.deliverableTitle}</div>
                   {showProject ? null : <div className="mt-1 text-sm">{t.assigneeName ?? <span className="text-muted">Nobody yet</span>}</div>}
@@ -42,7 +43,7 @@ export function Board({ tasks, today, showProject = false, canMove }: { tasks: T
                   </div>
                   {canMove(t) ? (
                     <div className="mt-3">
-                      <StatusMenu taskId={t.id} status={t.status} title={t.title} />
+                      <StatusMenu taskId={t.id} status={t.status} title={t.title} openSubtasks={t.subtaskCount - t.subtasksDone} />
                     </div>
                   ) : null}
                 </li>

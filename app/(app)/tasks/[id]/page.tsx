@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { History } from "@/components/history";
 import { SuggestSubtasks } from "@/components/setup/subtasks";
-import { CommentForm, EditTaskForm, NewSubtaskForm, StatusMenu } from "@/components/task-forms";
+import { CommentForm, EditTaskForm, NewSubtaskForm } from "@/components/task-forms";
+import { StatusMenu } from "@/components/status-menu";
 import { TaskTree, WITH_PERSON } from "@/components/task-list";
 import { Due, Empty, Facts, FoldedSection, PageHeader, Section, TaskStatusBadge } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
@@ -67,7 +68,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             <Facts
               className="p-4"
               items={[
-                ["Status", <TaskStatusBadge key="status" status={task.status} />],
+                ["Status", worker ? <StatusMenu key="status" taskId={task.id} status={task.status} title={task.title} openSubtasks={left} /> : <TaskStatusBadge key="status" status={task.status} />],
                 [
                   "Assignee",
                   task.assigneeId ? (
@@ -85,20 +86,19 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               ]}
             />
             {task.status === "blocked" && task.blockedReason ? <p className="mx-4 mb-4 rounded bg-danger-soft px-3 py-2 text-sm text-danger">Blocked: {task.blockedReason}</p> : null}
-            {worker ? (
-              <div className="border-t border-line p-4">
-                <div className="label">Change status</div>
-                <StatusMenu key={task.status} taskId={task.id} status={task.status} title={task.title} />
-              </div>
-            ) : null}
           </Section>
         </div>
         <div className="min-w-0">
-          {task.description ? (
-            <Section title="Details">
-              <p className="p-4 whitespace-pre-wrap">{task.description}</p>
-            </Section>
-          ) : null}
+          <Section title="Description">
+            {task.description ? (
+              <p className="p-4 break-words whitespace-pre-wrap">{task.description}</p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 p-4 text-muted">
+                No description yet.
+                {planner ? <EditTaskForm task={task} people={people} noun={noun} describe /> : null}
+              </div>
+            )}
+          </Section>
           {subtasks.length || canSplit ? (
             <Section
               title={subtasks.length ? `Subtasks (${subtasks.length - left} of ${subtasks.length} done)` : "Subtasks"}

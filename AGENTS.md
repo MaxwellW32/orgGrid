@@ -68,6 +68,9 @@ projects and tasks, their own skills and record).
 - Work is listed one way everywhere (`components/task-list.tsx` `TaskTree`): what it is, then person, due and status in the same
   columns, with lines joining a subtask to its task. A project's deliverables are one continuous list on top of it
   (`components/deliverable-list.tsx`): names in bold, delivered ones folded, a task's status changed right in the row.
+- A status is changed by pressing it (`components/status-menu.tsx`): one small menu everywhere, saved at once. Whoever may not
+  change it gets the plain `TaskStatusBadge`. Every task has a description, asked for when it is added and shown wherever tasks
+  are listed (`components/description-field.tsx`, which can have AI write it); a subtask may leave it out.
 - On screen a client is a "client", never an "organization". Link to a project or task only where the viewer may open it:
   `openableProjects(viewer)` with `LinkIf`.
 - **Getting back**: `PageHeader` puts an arrow at the top that goes to wherever the person came from (`lib/back.ts`,

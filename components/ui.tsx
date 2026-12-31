@@ -97,8 +97,13 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 const taskTone: Record<TaskStatus, string> = { todo: "badge-muted", in_progress: "badge-brand", blocked: "badge-danger", done: "badge-ok" };
-export function TaskStatusBadge({ status }: { status: TaskStatus }) {
-  return <span className={`badge ${taskTone[status]}`}>{TASK_STATUS_LABEL[status]}</span>;
+export function TaskStatusBadge({ status, className = "", children }: { status: TaskStatus; className?: string; children?: ReactNode }) {
+  return (
+    <span className={`badge ${taskTone[status]} ${className}`}>
+      {TASK_STATUS_LABEL[status]}
+      {children}
+    </span>
+  );
 }
 
 /** Not started is red, under way is yellow, finished is green (the guide's status colours). */

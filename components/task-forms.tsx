@@ -1,52 +1,13 @@
 "use client";
 
-import { ChevronDown, Pencil, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { addComment, createDeliverable, createSubtask, createTask, setDeliverableDone, setTaskStatus, updateDeliverable, updateTask } from "@/actions/delivery";
+import { Pencil, Plus } from "lucide-react";
+import { useState } from "react";
+import { addComment, createDeliverable, createSubtask, createTask, setDeliverableDone, updateDeliverable, updateTask } from "@/actions/delivery";
 import { ActionForm, Choices, Field, FORM_GRID, FormButtons, SubmitButton } from "@/components/action-form";
+import { DescriptionField } from "@/components/description-field";
 import { Dialog } from "@/components/dialog";
-import { TASK_STATUS_LABEL, TASK_STATUSES, type TaskStatus } from "@/lib/constants";
 
 type Option = { id: string; name: string };
-
-/** Moves a task to another status; Blocked asks what is blocking it. */
-export function StatusMenu({ taskId, status, title, onDone }: { taskId: string; status: TaskStatus; title: string; onDone?: () => void }) {
-  const [next, setNext] = useState<TaskStatus>(status);
-  return (
-    <ActionForm action={setTaskStatus} className="flex flex-wrap items-center gap-2" onDone={onDone}>
-      <input type="hidden" name="id" value={taskId} />
-      <select name="status" aria-label={`Status of ${title}`} className="input w-auto text-sm" value={next} onChange={(e) => setNext(e.target.value as TaskStatus)}>
-        <Choices items={TASK_STATUSES.map((s) => ({ id: s, name: TASK_STATUS_LABEL[s] }))} />
-      </select>
-      {next === "blocked" && status !== "blocked" ? <input className="input" name="blockedReason" aria-label="What's blocking it?" placeholder="What's blocking it?" required autoFocus /> : null}
-      {next !== status ? <SubmitButton className="btn btn-primary btn-sm">Move</SubmitButton> : null}
-    </ActionForm>
-  );
-}
-
-/** A task's status in a list, for someone who may change it: opens the choices without leaving the list. */
-export function StatusButton({ badge, ...task }: { taskId: string; status: TaskStatus; title: string; badge: ReactNode }) {
-  return (
-    <Dialog
-      trigger={
-        <>
-          {badge}
-          <ChevronDown aria-hidden size={16} className="text-muted group-hover/status:text-brand" />
-        </>
-      }
-      label={`${TASK_STATUS_LABEL[task.status]}: change the status of ${task.title}`}
-      title={task.title}
-      className="group/status inline-flex items-center gap-0.5 pointer-coarse:-my-2 pointer-coarse:min-h-11"
-    >
-      {(close) => (
-        <>
-          <div className="label">Status</div>
-          <StatusMenu {...task} onDone={close} />
-        </>
-      )}
-    </Dialog>
-  );
-}
 
 /** The quiet actions under a deliverable, so its name and tasks stay what the eye lands on. */
 const QUIET = "inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand pointer-coarse:min-h-11";
@@ -148,6 +109,7 @@ export function NewTaskForm({ deliverableId, deliverable, people }: { deliverabl
           <Field label="Task" wide>
             <input className="input" name="title" required autoFocus placeholder="e.g. Login: back end" />
           </Field>
+          <DescriptionField target={{ deliverableId }} required />
           <AssigneeField people={people} />
           <DueAndReason defaultValue={null} />
           <FormButtons submit="Add task" close={close} />
@@ -167,6 +129,7 @@ export function NewSubtaskForm({ task, people }: { task: { id: string; title: st
           <Field label="Subtask" hint={people ? undefined : "It will be yours to do."} wide>
             <input className="input" name="title" required autoFocus placeholder="e.g. Reset password email" />
           </Field>
+          <DescriptionField target={{ parentTaskId: task.id }} />
           {people ? <AssigneeField people={people} defaultValue={task.assigneeId} /> : null}
           <Field label="Due">
             <input className="input" type="date" name="dueDate" defaultValue={task.dueDate ?? ""} />
@@ -178,20 +141,20 @@ export function NewSubtaskForm({ task, people }: { task: { id: string; title: st
   );
 }
 
-export function EditTaskForm({ task, people, noun = "task" }: { noun?: "task" | "subtask"; task: { id: string; title: string; description: string | null; assigneeId: string | null; dueDate: string | null }; people: Option[] }) {
+/** `describe` opens it at the description, for a task that has none yet. */
+export function EditTaskForm({ task, people, noun = "task", describe = false }: { noun?: "task" | "subtask"; describe?: boolean; task: { id: string; title: string; description: string | null; assigneeId: string | null; dueDate: string | null }; people: Option[] }) {
   return (
-    <Dialog trigger={`Edit ${noun}`} title={`Edit ${noun}`}>
+    <Dialog trigger={describe ? "Add a description" : `Edit ${noun}`} title={`Edit ${noun}`} className={describe ? "btn btn-sm" : "btn"}>
       {(close) => (
         <ActionForm action={updateTask} className={FORM_GRID} onDone={close}>
           <input type="hidden" name="id" value={task.id} />
           <Field label={noun === "task" ? "Task" : "Subtask"} wide>
-            <input className="input" name="title" defaultValue={task.title} required autoFocus />
+            <input className="input" name="title" defaultValue={task.title} required autoFocus={!describe} />
           </Field>
+          {/* Older tasks may have none: changing their date shouldn't be held up by it. */}
+          <DescriptionField target={{ taskId: task.id }} defaultValue={task.description} required={noun === "task" && task.description !== null} autoFocus={describe} />
           <AssigneeField people={people} defaultValue={task.assigneeId} />
           <DueAndReason defaultValue={task.dueDate} />
-          <Field label="Description" wide>
-            <textarea className="input" name="description" rows={4} defaultValue={task.description ?? ""} />
-          </Field>
           <FormButtons submit="Save" close={close} />
         </ActionForm>
       )}
