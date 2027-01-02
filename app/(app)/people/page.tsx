@@ -20,7 +20,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const filtered = Boolean(filters.q || filters.skillIds || role || availability);
   return (
     <>
-      <PageHeader title="People" subtitle={`Everyone at ${COMPANY_NAME} and what they know.`} />
+      <PageHeader title="People" subtitle={`Everyone at ${COMPANY_NAME} and what they know.`} actions={<Link className="btn" href="/org-chart">Reporting lines</Link>} />
       <LiveFilters
         text={{ value: filters.q ?? "", label: "Search", placeholder: "Name, title, skill, email or place" }}
         filtered={filtered}

@@ -24,7 +24,7 @@ const NAMES: [RegExp, string][] = [
   [/^\/people$/, "People"],
   [/^\/people\/[^/]+$/, "the profile"],
   [/^\/find$/, "Find people"],
-  [/^\/org-chart$/, "Org chart"],
+  [/^\/org-chart$/, "Reporting lines"],
   [/^\/admin$/, "Admin"],
   [/^\/admin\/skills$/, "Skills list"],
   [/^\/admin\/audit$/, "Change history"],

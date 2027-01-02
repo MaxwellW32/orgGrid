@@ -24,7 +24,7 @@ export function tourFor(viewer: Viewer): TourStep[] {
     { href: "/my-tasks", title: "Your work", text: "Every task that is yours. Change its status here as you go, so nobody has to ask." },
     { href: "/plan", title: "One week at a time", text: "Who is on what this week. The arrows go to other weeks, and “Full schedule” shows several side by side." },
     { href: "/requests", title: "Asking for people", text: "The people you asked for, and what HR decided." },
-    { href: "/organizations", title: "Our clients", text: "Every client, with its projects underneath." },
+    { href: "/organizations", title: "Our clients", text: "Every client, its projects and who leads them. Open one to see its organization chart." },
     { href: "/projects", title: "Every project", text: `Who leads each project and how far it is, sorted the way you like.${canPickScope(viewer) ? " With a client picked, its projects only." : ""} Open one to see its deliverables, tasks and team.` },
     { href: "/find", title: "Find the right person", text: `Pick the skills and dates you need to see who is free, then ${books ? "book them" : "ask HR for them"} from the same page.` },
     { href: "/people", title: "Everyone here", text: "Look someone up to see what they know and what they are on. Keep your own skills up to date on your profile." },

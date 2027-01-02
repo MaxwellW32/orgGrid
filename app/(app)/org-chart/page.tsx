@@ -1,123 +1,17 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import { Empty, Kind, LinkIf, More, PageHeader, Views } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { COMPANY_NAME } from "@/lib/constants";
 import { listPeople, type PersonRow } from "@/lib/dal/people";
-import { allProjectsForChart, openableProjects, projectTeam, type ProjectRow } from "@/lib/dal/projects";
-import type { Viewer } from "@/lib/permissions";
-import { plural } from "@/lib/health";
-import { cutOff } from "@/lib/lists";
 import { requireViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Org chart" };
-
-/** Client → project → manager → team, as the client described it; plus who reports to whom inside Bluepeak. */
-export default async function OrgChartPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const viewer = await requireViewer();
-  const { view } = await searchParams;
-  const reporting = view === "reporting";
-  return (
-    <>
-      <PageHeader
-        title="Org chart"
-        subtitle={reporting ? `Who reports to whom inside ${COMPANY_NAME}.` : "Each client, its projects, and who is on them."}
-        actions={
-          <Views
-            label="Chart"
-            items={[
-              { href: "/org-chart", label: "By client", active: !reporting },
-              { href: "/org-chart?view=reporting", label: "Reporting lines", active: reporting },
-            ]}
-          />
-        }
-      />
-      {reporting ? <ReportingLines /> : <ByClient viewer={viewer} />}
-    </>
-  );
-}
+export const metadata: Metadata = { title: "Reporting lines" };
 
 const personLink = "font-semibold hover:text-brand hover:underline";
 
-const PROJECTS_SHOWN = 4;
-
-async function ByClient({ viewer }: { viewer: Viewer }) {
-  const projects = await allProjectsForChart();
-  const [teams, canOpen] = await Promise.all([projectTeam(projects.map((p) => p.id)), openableProjects(viewer)]);
-  const orgs = [...new Map(projects.map((p) => [p.organizationId, p.organizationName])).entries()];
-  if (orgs.length === 0) {
-    return (
-      <div className="card">
-        <Empty>No running projects.</Empty>
-      </div>
-    );
-  }
-  const line = (p: ProjectRow) => {
-    const team = (teams.get(p.id) ?? []).filter((m) => m.current);
-    return (
-      <div key={p.id} className="grid gap-x-8 gap-y-3 p-4 md:grid-cols-[1fr_12rem_2fr]">
-        <div>
-          <Kind>Project</Kind>
-          <LinkIf ok={canOpen(p.id)} href={`/projects/${p.id}`} className="link-project">
-            {p.name}
-          </LinkIf>
-        </div>
-        <div>
-          <Kind>Manager</Kind>
-          {p.managerId ? (
-            <Link className={personLink} href={`/people/${p.managerId}`}>
-              {p.managerName}
-            </Link>
-          ) : (
-            <span className="text-muted">None yet</span>
-          )}
-        </div>
-        <div>
-          <Kind>Team{team.length ? ` (${team.length})` : ""}</Kind>
-          {team.length === 0 ? <span className="text-muted">Nobody yet</span> : null}
-          <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-            {team.map((m) => (
-              <li key={m.assignmentId}>
-                <Link className={personLink} href={`/people/${m.userId}`}>
-                  {m.name}
-                </Link>
-                <span className="block text-sm text-muted">{m.title}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    );
-  };
-  const clients = orgs.map(([id, name]) => ({ id, name, ...cutOff(projects.filter((p) => p.organizationId === id), PROJECTS_SHOWN) }));
-  return (
-    <div className="space-y-6">
-      {clients.map(({ id: orgId, name: orgName, shown, rest }) => (
-        <section key={orgId} className="card overflow-hidden">
-          <div className="flex items-center gap-4 border-b border-line px-4 py-3">
-            <Image src="/bluepeak-symbol.svg" alt="" width={28} height={28} unoptimized className="shrink-0" />
-            <div className="min-w-0">
-              <Kind>Client</Kind>
-              <h2 className="h2">
-                <Link href={`/organizations/${orgId}`} className="hover:text-brand hover:underline">
-                  {orgName}
-                </Link>
-              </h2>
-            </div>
-          </div>
-          <div className="divide-y divide-line">{shown.map(line)}</div>
-          {rest.length ? (
-            <More label={plural(rest.length, "more project")}>
-              <div className="divide-y divide-line">{rest.map(line)}</div>
-            </More>
-          ) : null}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-async function ReportingLines() {
+/** Who reports to whom inside Bluepeak. Opened from People; a client's own chart is on the client's page. */
+export default async function ReportingLinesPage() {
+  await requireViewer();
   const people = await listPeople();
   const known = new Set(people.map((p) => p.id));
   const byBoss = new Map<string | null, PersonRow[]>();
@@ -152,6 +46,7 @@ async function ReportingLines() {
   const alone = tops.filter((p) => !byBoss.has(p.id));
   return (
     <div className="space-y-6">
+      <PageHeader up={{ href: "/people", label: "People" }} title="Reporting lines" subtitle={`Who reports to whom inside ${COMPANY_NAME}.`} />
       {tops
         .filter((p) => byBoss.has(p.id))
         .map((top) => (

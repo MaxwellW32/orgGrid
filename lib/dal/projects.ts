@@ -19,6 +19,7 @@ export type ProjectRow = {
   organizationName: string;
   managerId: string | null;
   managerName: string | null;
+  managerTitle: string | null;
 };
 
 const manager = alias(users, "manager");
@@ -34,6 +35,7 @@ const projectSelection = {
   organizationName: organizations.name,
   managerId: projects.managerId,
   managerName: manager.name,
+  managerTitle: manager.title,
 };
 
 function baseProjects(tx: DbOrTx = db) {

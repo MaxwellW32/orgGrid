@@ -1,9 +1,10 @@
 "use client";
 
 import { Check, ChevronDown, Circle, CircleAlert, CircleCheck, CircleDot } from "lucide-react";
-import { useEffect, useId, useOptimistic, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useId, useOptimistic, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { setTaskStatus } from "@/actions/delivery";
+import { place, useFollow } from "@/components/popover";
 import { TaskStatusBadge } from "@/components/ui";
 import { ERR } from "@/lib/action-result";
 import { LIMITS, TASK_STATUS_LABEL, TASK_STATUSES, type TaskStatus } from "@/lib/constants";
@@ -15,14 +16,7 @@ const ICON: Record<TaskStatus, { icon: typeof Circle; tone: string }> = {
   done: { icon: CircleCheck, tone: "text-ok" },
 };
 
-/** Under the button and level with its left edge, kept on the screen; above it when there is no room below. */
-function place(menu: HTMLElement, button: HTMLElement) {
-  const at = button.getBoundingClientRect();
-  const above = innerHeight - at.bottom < 240 && at.top > innerHeight - at.bottom;
-  menu.style.left = `${Math.max(8, Math.min(at.left, innerWidth - 240 - 8))}px`;
-  menu.style.top = above ? "auto" : `${at.bottom + 4}px`;
-  menu.style.bottom = above ? `${innerHeight - at.top + 4}px` : "auto";
-}
+const WIDTH = 240;
 
 /**
  * A task's status, for someone who may change it: press it, pick another, and it is saved. Blocked first asks what is
@@ -37,18 +31,7 @@ export function StatusMenu({ taskId, status, title, openSubtasks }: { taskId: st
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const follow = () => {
-      if (menu.current && button.current) place(menu.current, button.current);
-    };
-    addEventListener("scroll", follow, true);
-    addEventListener("resize", follow);
-    return () => {
-      removeEventListener("scroll", follow, true);
-      removeEventListener("resize", follow);
-    };
-  }, [open]);
+  useFollow(open, menu, button, WIDTH);
 
   const save = (next: TaskStatus, blockedReason = "") => {
     menu.current?.hidePopover();
@@ -105,7 +88,7 @@ export function StatusMenu({ taskId, status, title, openSubtasks }: { taskId: st
         onKeyDown={onKeyDown}
         onBeforeToggle={(event) => {
           const opening = event.newState === "open";
-          if (opening && button.current) place(event.currentTarget, button.current);
+          if (opening && button.current) place(event.currentTarget, button.current, WIDTH);
           setOpen(opening);
           setAsking(false);
         }}

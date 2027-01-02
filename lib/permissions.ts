@@ -71,7 +71,7 @@ export type NavGroup = { label: string | null; items: NavItem[] };
 
 /**
  * The navigation each role gets, in order and in groups. Home is role-specific (app/(app)/home). For whoever has the
- * pickers, the first group follows them and the second is always the whole company; all clients are in the client picker.
+ * pickers, the first group follows them and the second is always the whole company.
  */
 export function navGroups(v: Viewer): NavGroup[] {
   const staff = v.role === "staff";
@@ -96,7 +96,7 @@ export function navGroups(v: Viewer): NavGroup[] {
       items: [
         { href: "/people", label: "People" },
         ...only(canSearchSkills(v), { href: "/find", label: "Find people" }),
-        { href: "/org-chart", label: "Org chart" },
+        ...only(!staff, { href: "/organizations", label: "Clients" }),
         ...only(canAdminister(v), { href: "/admin", label: "Admin" }),
       ],
     },

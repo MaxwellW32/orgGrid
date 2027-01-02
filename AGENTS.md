@@ -24,8 +24,12 @@ Trackwise, its reference project.
   Weekly schedule, Requests, Projects and Reports show; the pages under "All of Bluepeak" never change. Searchable, recently used first
   (this browser only). Kept in a cookie with the person's id in it; a page reads it with `getScope(viewer)` (`lib/dal/scope.ts`)
   and narrows with `inScope` or, in a query, `scopeWhere`. A new page about projects should follow it too. HR and admins pick from every client, managers
-  from their own, staff have no pickers (`canPickScope`) and keep "Clients" in the menu.
-- **Clients** (`/organizations`, "View all clients" in the client picker) shows each client as a tile of the same height with a few of its projects; **Projects** (`/projects`) is
+  from their own, staff have no pickers (`canPickScope`). "Clients" is in everyone's menu.
+- **Clients** (`/organizations`) lists every client with its running projects in a drop-down and their managers, searched by client name only.
+  A client's page opens with its **organization chart** (`components/org-chart.tsx`, `lib/client-chart.ts`): the client, each project's
+  manager, then the team. The page has a preview; a button opens the whole chart with zoom. The pictures are drawn stand-ins (`public/avatars`,
+  `dummyPicture`) until people have their own. Who reports to whom inside Bluepeak is `/org-chart` ("Reporting lines", from People).
+  **Projects** (`/projects`) is
   the table of the picked client's projects, or all of them, with manager, client, status and deliverables done, sorted by `?sort=` and `?dir=` (`lib/project-sort.ts`).
 - **Planning with AI** (`/projects/[id]/setup`): statement of work → deliverables → team → tasks, one step at a time, for
   whoever may plan the project. AI only suggests; a person edits, adds or skips each one, and what is left waits in
