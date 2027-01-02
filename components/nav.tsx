@@ -9,7 +9,7 @@ import type { NavGroup } from "@/lib/permissions";
 /** Which menu item a page belongs to when its address doesn't say so: the first of these the person has. */
 const HOME_OF: [string, string[]][] = [
   ["/tasks/", ["/my-tasks", "/projects"]],
-  ["/organizations", ["/organizations", "/projects"]],
+  ["/org-chart", ["/people"]],
 ];
 
 /** The side menu; on a phone, a bar with the logo and a Menu button that opens it. */

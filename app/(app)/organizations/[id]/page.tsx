@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { EditOrganizationForm } from "@/components/client-forms";
 import { HealthBadge } from "@/components/health";
 import { History } from "@/components/history";
+import { ClientChart } from "@/components/org-chart";
 import { Empty, FoldedSection, LinkIf, PageHeader, Progress, ProjectStatusBadge, Section } from "@/components/ui";
 import { GuardError } from "@/lib/action-result";
+import { ROLE_LABEL } from "@/lib/constants";
 import { formatDay } from "@/lib/dates";
 import { historyOf } from "@/lib/dal/audit";
 import { projectsHealth } from "@/lib/dal/health";
@@ -35,6 +37,12 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
   const running = projects.filter((p) => p.status !== "closed");
   const finished = projects.filter((p) => p.status === "closed");
   const [progress, teams, health] = await Promise.all([projectProgress(ids), projectTeam(ids), canSeeReports(viewer) ? projectsHealth(running) : new Map<string, ProjectHealth>()]);
+  const branches = running.map((p) => ({
+    projectId: p.id,
+    projectName: p.name,
+    manager: p.managerId ? { id: p.managerId, name: p.managerName ?? "", role: p.managerTitle ?? ROLE_LABEL.manager } : null,
+    team: (teams.get(p.id) ?? []).filter((m) => m.current).map((m) => ({ id: m.userId, name: m.name, role: m.title ?? ROLE_LABEL.staff })),
+  }));
   const table = (rows: ProjectRow[]) => (
     <table className="table table-stack">
       <thead>
@@ -112,6 +120,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
           ) : null
         }
       />
+      <ClientChart client={org} branches={branches} />
       {org.notes ? <p className="card card-pad mb-6 whitespace-pre-wrap">{org.notes}</p> : null}
       <Section title={running.length ? `Projects (${running.length})` : "Projects"}>
         {running.length === 0 ? (

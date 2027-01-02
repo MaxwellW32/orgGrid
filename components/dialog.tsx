@@ -14,6 +14,7 @@ export function Dialog({
   children,
   className = "btn",
   label,
+  fullScreen = false,
 }: {
   trigger: ReactNode;
   title: ReactNode;
@@ -21,6 +22,8 @@ export function Dialog({
   className?: string;
   /** What a screen reader says for the button, when its own text isn't enough. */
   label?: string;
+  /** For something large to look at: it fills the screen, and its content fills it and scrolls by itself. */
+  fullScreen?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   const [kept, setKept] = useState(false);
@@ -66,9 +69,9 @@ export function Dialog({
             const outside = event.target === event.currentTarget && event.currentTarget.dataset.pressed === "outside";
             if (outside || (event.target as Element).closest("a")) dismiss();
           }}
-          className="m-auto w-[calc(100%-2rem)] max-w-xl rounded-lg border border-line bg-surface p-0 text-left text-base font-normal whitespace-normal text-ink backdrop:bg-ink/50"
+          className={`m-auto w-[calc(100%-2rem)] ${fullScreen ? "h-[calc(100dvh-2rem)] max-h-none max-w-none" : "max-w-xl"} overflow-hidden rounded-lg border border-line bg-surface p-0 text-left text-base font-normal whitespace-normal text-ink backdrop:bg-ink/50`}
         >
-          <div className="flex max-h-[85vh] flex-col">
+          <div className={`flex flex-col ${fullScreen ? "h-full" : "max-h-[85vh]"}`}>
             <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
               <h2 id={titleId} className="h2">
                 {title}
@@ -82,7 +85,7 @@ export function Dialog({
                 What you typed is still here. Cancel clears it.
               </p>
             ) : null}
-            <div className="overflow-y-auto p-5">{typeof children === "function" ? children(close) : children}</div>
+            <div className={fullScreen ? "flex min-h-0 flex-1 flex-col" : "overflow-y-auto p-5"}>{typeof children === "function" ? children(close) : children}</div>
           </div>
         </dialog>
       ) : null}

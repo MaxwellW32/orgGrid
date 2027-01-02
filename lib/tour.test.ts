@@ -28,11 +28,10 @@ describe("menu", () => {
     for (const role of ROLES) expect(navFor(viewer(role)).some((i) => i.href === "/my-tasks")).toBe(role === "staff" || role === "manager");
   });
 
-  it("leaves clients to the pickers for whoever has them", () => {
+  it("has Clients and Projects for everyone, once each", () => {
     for (const role of ROLES) {
       const hrefs = navFor(viewer(role)).map((item) => item.href);
-      expect(hrefs).toContain("/projects");
-      expect(hrefs.includes("/organizations")).toBe(role === "staff");
+      for (const page of ["/organizations", "/projects"]) expect(hrefs.filter((href) => href === page)).toHaveLength(1);
     }
   });
 
